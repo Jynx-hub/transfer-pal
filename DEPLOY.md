@@ -26,7 +26,7 @@ Without Docker: `make run PORT=8123` (plan links follow the port unless `PUBLIC_
 |---|---|---|
 | `PORT` | always | The container listens here (default 8000) |
 | `TRANSFER_PAL_MODE` | always | `mock` (default) or `real`. Real mode makes billable calls: ask first |
-| `TRANSFER_PAL_DB` | always | Defaults to `/data/transfer-pal.db` in the image |
+| `TRANSFER_PAL_DB` | always | `/data/transfer-pal.db` in the image; `data/transfer-pal.db` locally; `:memory:` to opt out |
 | `PUBLIC_BASE_URL` | always on a host | The host's HTTPS URL, used in plan links. Unset: `http://localhost:$PORT` |
 | `ATE_SOURCE_URL` | optional | The ATE link the bot cites |
 | `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | real mode | From the Linq Merry Shipmas sandbox. The webhook refuses unsigned posts in real mode |

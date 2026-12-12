@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from pathlib import Path
 from typing import Literal, Protocol
 
 from .models import ChatState, Plan
@@ -80,6 +81,7 @@ class SqliteStore:
 
     def __init__(self, path: str) -> None:
         self._lock = threading.Lock()
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(path, check_same_thread=False)
         with self._lock, self._db:
             self._db.executescript(

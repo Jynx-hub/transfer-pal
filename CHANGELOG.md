@@ -74,3 +74,11 @@ should not count as progress made during the week:
   to :9000 (the Makefile now passes `PORT` through). `PUBLIC_BASE_URL` always wins; a bare host
   like `pal.example.com` becomes `https://pal.example.com`.
 - Tests: +1 in `tests/test_limits.py`.
+
+### Persistent default store (review B7)
+- A server started from the environment (`make run`, uvicorn, Docker) now defaults to SQLite at
+  `data/transfer-pal.db` (git-ignored with an anchored `/data/` so the package fixtures stay tracked;
+  parent dirs are created). `TRANSFER_PAL_DB=:memory:` opts out. Tests, demo and CLI stay in memory.
+- Verified live on :8123: made a plan over the webhook, restarted uvicorn, and the plan link still
+  returned 200; the dedupe table survived too.
+- Tests: +3 in `tests/test_dedupe.py` (restart over HTTP, defaults, `.gitignore`).

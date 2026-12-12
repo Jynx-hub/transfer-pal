@@ -11,6 +11,9 @@ from typing import Mapping
 
 # TODO(real): confirm the public ATE entry point before launch.
 DEFAULT_ATE_SOURCE_URL = "https://utdirect.utexas.edu/apps/adm/tranequiv/"
+# Servers persist by default so plan links survive a restart. data/ is git-ignored.
+# Settings() built in code (tests, demo, CLI) stays in memory unless db_path is passed.
+DEFAULT_DB_PATH = "data/transfer-pal.db"
 
 
 def _int(value: str, default: int) -> int:
@@ -62,7 +65,7 @@ class Settings:
         return cls(
             mode=get("TRANSFER_PAL_MODE", "mock").lower(),
             public_base_url=_base_url(get("PUBLIC_BASE_URL"), get("PORT", "8000")),
-            db_path=get("TRANSFER_PAL_DB", ":memory:"),
+            db_path=get("TRANSFER_PAL_DB", DEFAULT_DB_PATH),
             ate_source_url=get("ATE_SOURCE_URL", DEFAULT_ATE_SOURCE_URL),
             max_text_chars=_int(get("MAX_TEXT_CHARS"), 1000),
             llm_base_url=get("LLM_BASE_URL").rstrip("/"),

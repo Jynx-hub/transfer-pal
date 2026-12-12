@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 *.db
+# local SQLite state (the package's fixtures live in src/transfer_pal/data/, which is tracked)
+/data/
 .env*
 !.env.example
 build.log

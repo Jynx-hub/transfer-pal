@@ -60,3 +60,30 @@ def test_concurrent_replays_claim_once(tmp_path):
     for t in threads:
         t.join()
     assert wins.count(True) == 1
+
+
+def test_server_default_store_is_a_sqlite_file():
+    from transfer_pal.config import DEFAULT_DB_PATH, Settings
+
+    assert Settings.from_env({}).db_path == DEFAULT_DB_PATH == "data/transfer-pal.db"
+    assert Settings.from_env({"TRANSFER_PAL_DB": ":memory:"}).db_path == ":memory:"
+    assert Settings().db_path == ":memory:"  # code-built settings (tests, demo) stay in memory
+
+
+def test_plan_link_survives_restart_over_http(tmp_path):
+    db = str(tmp_path / "nested" / "dir" / "pal.db")  # parent dirs are created
+    first = TestClient(create_app(make_services(db_path=db)))
+    first.post("/webhooks/linq", json=_hook(ASK, "m1"))
+    first.post("/webhooks/linq", json=_hook("2", "m2"))
+    restarted = TestClient(create_app(make_services(db_path=db)))
+    page = restarted.get("/plan/plan-1")
+    assert page.status_code == 200 and "ENGL 2327" in page.text
+    # ...and the dedupe table survived too.
+    assert restarted.post("/webhooks/linq", json=_hook("2", "m2")).json()["duplicate"] is True
+
+
+def test_gitignore_keeps_local_db_out_but_tracks_fixtures():
+    from pathlib import Path
+
+    lines = (Path(__file__).resolve().parent.parent / ".gitignore").read_text().splitlines()
+    assert "/data/" in lines and "data/" not in lines

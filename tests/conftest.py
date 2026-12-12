@@ -1,12 +1,17 @@
 from __future__ import annotations
 
-import itertools
-from datetime import date
+import os
 
-import pytest
+# Importing transfer_pal.app builds a module-level app from the environment; keep tests off disk.
+os.environ["TRANSFER_PAL_DB"] = ":memory:"
 
-from transfer_pal.config import Settings
-from transfer_pal.services import Services, build_services
+import itertools  # noqa: E402
+from datetime import date  # noqa: E402
+
+import pytest  # noqa: E402
+
+from transfer_pal.config import Settings  # noqa: E402
+from transfer_pal.services import Services, build_services  # noqa: E402
 
 TODAY = date(2026, 12, 12)
 
