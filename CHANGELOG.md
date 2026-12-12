@@ -150,3 +150,14 @@ should not count as progress made during the week:
   up…" reply; the rest are dropped silently and never reach the parser (or a metered model).
   Inbound texts still count for the Linq sandbox rules.
 - Tests: `tests/test_rate_limit.py` (+3).
+
+### Structured logs with no message bodies (TASKS Day 6)
+- New `logs.py`: one JSON line per event (`inbound`, `outbound`, `webhook_duplicate`,
+  `webhook_ignored`, `text_too_long`, `rate_limited`, `contact_limit_reached`, `ate_lookup_failed`,
+  `schedule_failed`, `llm_parse_failed`) with counts and kinds only.
+- Chats are logged as `chat_ref`, an HMAC with a per-process random key, so a phone number can't be
+  recovered by hashing every number. The old `LinqAdapter` log line that printed the raw chat id is
+  gone. Exceptions log their type, not their message.
+- The landing page privacy note now says logs never contain message text or numbers.
+- Tests: `tests/test_logs.py` (+5), including a full webhook conversation whose logs are searched
+  for the message text and the phone number.

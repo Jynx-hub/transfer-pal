@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 import httpx
 
+from ..logs import chat_ref, log_event
 from .rules import LinqSandboxGuard
 
 log = logging.getLogger(__name__)
@@ -45,6 +46,7 @@ class MessagingAdapter(ABC):
         self.guard.check_outbound(chat_id, text)
         self._deliver(chat_id, text)
         self.guard.on_outbound(chat_id)
+        log_event(log, "outbound", chat=chat_ref(chat_id), chars=len(text), adapter=type(self).__name__)
 
     @abstractmethod
     def _deliver(self, chat_id: str, text: str) -> None: ...
@@ -102,7 +104,6 @@ class LinqAdapter(MessagingAdapter):
             json={"from": self._from_number, "text": text},
         )
         resp.raise_for_status()
-        log.info("linq message sent to chat %s (%d chars)", chat_id, len(text))
 
 
 def verify_linq_signature(body: bytes, signature: str | None, secret: str) -> bool:

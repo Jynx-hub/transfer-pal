@@ -119,7 +119,8 @@ before you enroll.</p>
 <h2>Privacy</h2>
 <p class="muted">Your phone number is used only to reply to you and keep your conversation going. Plan pages
 show classes, never your name or number, and are viewable by anyone who has the link (each link has a long
-random id). No accounts, no ads, no selling data. Transfer Pal is a student hackathon project
+random id). Server logs record counts and event types, never your message text or your number. No
+accounts, no ads, no selling data. Transfer Pal is a student hackathon project
 (Merry Shipmas 2026) and is not affiliated with UT Austin.</p>
 <p class="muted">Mode: {e(settings.mode)}.</p>""",
     )

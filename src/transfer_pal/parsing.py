@@ -27,6 +27,7 @@ from .catalog import (
     ut_course_prefixes,
     words,
 )
+from .logs import log_event
 from .models import Intent
 from .pricing import detect_residency
 
@@ -310,7 +311,7 @@ class OpenAICompatibleParser:
             raw = self._complete(text, today)
             return self._merge(baseline, raw, today)
         except Exception as exc:  # noqa: BLE001 - any failure means "use the rules"
-            log.warning("LLM parse failed (%s); using rule-based parser", type(exc).__name__)
+            log_event(log, "llm_parse_failed", logging.WARNING, error=type(exc).__name__, fallback="rules")
             return baseline
 
     def _complete(self, text: str, today: date) -> dict:

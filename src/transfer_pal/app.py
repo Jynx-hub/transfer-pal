@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 
 from . import __version__
 
+from .logs import configure_logging, log_event
 from .linq import MockAdapter, parse_linq_webhook, verify_linq_signature
 from .models import PlanEvent
 from .plan import LocalPlanPage
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 
 def create_app(services: Services | None = None) -> FastAPI:
     svc = services or build_services()
+    configure_logging()
     # API docs are handy locally; a public real-mode server doesn't need to advertise them.
     docs = {} if svc.settings.is_mock else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="Transfer Pal", version=__version__, **docs)
@@ -54,9 +56,11 @@ def create_app(services: Services | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="invalid JSON")
         msg = parse_linq_webhook(payload) if isinstance(payload, dict) else None
         if msg is None:
+            log_event(log, "webhook_ignored", bytes=len(body))
             return {"ok": True, "ignored": True}
         # Linq retries a webhook it thinks failed; a replay must not re-run the conversation.
         if msg.message_id and not svc.store.claim_message(f"linq:{msg.message_id}"):
+            log_event(log, "webhook_duplicate")
             return {"ok": True, "duplicate": True}
         # Return fast; the bot sends its "Checking..." reply first, then the results.
         background.add_task(svc.bot.handle_inbound, msg.chat_id, msg.sender, msg.text)

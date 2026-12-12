@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from .ate import AteAdapter, AteUnavailable, UnknownInstitution, counting_equivalencies
 from .catalog import College, get_college, live_colleges
+from .logs import log_event
 from .models import Intent, Option
 from .schedules import ScheduleAdapter, ScheduleUnavailable
 
@@ -31,7 +32,7 @@ def find_options(
         try:
             rows = ate.lookup(college.key)
         except (UnknownInstitution, AteUnavailable) as exc:
-            log.warning("ATE lookup failed for %s: %s", college.key, exc)
+            log_event(log, "ate_lookup_failed", logging.WARNING, college=college.key, error=type(exc).__name__)
             result.errors.append(f"ATE lookup failed for {college.name}")
             continue
         eqs = {e.course: e for e in counting_equivalencies(rows, intent.ut_core_area, intent.ut_course)}
@@ -61,7 +62,7 @@ def find_options(
         try:
             sections = adapter.sections(intent.term)
         except ScheduleUnavailable as exc:
-            log.warning("schedule failed for %s: %s", college.key, exc)
+            log_event(log, "schedule_failed", logging.WARNING, college=college.key, error=type(exc).__name__)
             result.errors.append(f"Couldn't load the {college.name} schedule")
             continue
         for sec in sections:

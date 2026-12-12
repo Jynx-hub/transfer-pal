@@ -12,6 +12,7 @@ from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
 from .catalog import colleges, core_areas, core_display, get_college, ut_course_core
 from .limits import RateLimiter
 from .linq import ContactLimitExceeded, MessagingAdapter
+from .logs import chat_ref, log_event
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
 from .parsing import LlmParser, is_confirm, parse_choice
 from .plan import PlanPageBuilder, coverage_summary
@@ -122,19 +123,20 @@ class TransferPal:
         try:
             self.messenger.receive(chat_id, sender)
         except ContactLimitExceeded:
-            log.warning("ignoring text: Linq sandbox contact limit reached")
+            log_event(log, "contact_limit_reached", logging.WARNING, chat=chat_ref(chat_id))
             return False
 
         chat = self.store.get_chat(chat_id) or ChatState(chat_id=chat_id, contact=sender)
         verdict = self.rate_limiter.check(sender) if self.rate_limiter else "ok"
         if verdict != "ok":
             # One heads-up per window, then silence: a stuck script can't make us spam or bill.
-            log.warning("rate limited a contact (%s)", verdict)
+            log_event(log, "rate_limited", logging.WARNING, chat=chat_ref(chat_id), action=verdict)
             if verdict == "warn":
                 self._send(chat, "You're texting faster than I can look things up. Give me a few minutes, then try again.")
                 self.store.save_chat(chat)
             return True
         if len(text) > self.max_text_chars:
+            log_event(log, "text_too_long", chat=chat_ref(chat_id), chars=len(text))
             # Never parse (or send to a metered model) a wall of text; ask for the short version.
             self._send(
                 chat,
@@ -144,6 +146,7 @@ class TransferPal:
             self.store.save_chat(chat)
             return True
         intent = self._parse(chat, text)
+        log_event(log, "inbound", chat=chat_ref(chat_id), chars=len(text), intent=intent.kind, stage=chat.stage)
         if intent.residency:
             # "humanities online, out of district" sets residency and searches in one text.
             chat.residency, chat.residency_asked = intent.residency, True
