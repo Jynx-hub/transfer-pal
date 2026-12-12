@@ -1,26 +1,22 @@
 """Plan pages and the requirement tracker.
 
 `PlanPageBuilder` is the interface. `LocalPlanPage` server-renders HTML at /plan/{id} (no login,
-shareable by unguessable id). `ShelledPlanPage` is the Shelled power-up: a stateful requirement
-tracker that re-solves the plan when a section fills or ATE says there is no equivalent. The
-re-solve logic runs locally; publishing to Shelled is a TODO(real) hook.
+shareable by unguessable id). `TrackedPlanPage` adds the stateful requirement tracker that
+re-solves the plan when a section fills or ATE says there is no equivalent. All of it runs on
+Transfer Pal's own server. Nothing here calls Shelled: the Shelled power-up is a build proof (use
+Shelled to build part of the product), described in docs/POWERUP_PROOF_PLAN.md.
 """
 
 from __future__ import annotations
 
 import html
-import logging
 from dataclasses import dataclass
 from typing import Protocol
-
-import httpx
 
 from .catalog import core_areas, ut_course_core
 from .models import MODALITY_LABELS, Option, Plan, PlanChange, PlanEvent
 from .pricing import TIER_LABELS
 from .ranking import sort_options
-
-log = logging.getLogger(__name__)
 
 
 class PlanPageBuilder(Protocol):
@@ -313,56 +309,29 @@ def _safe_url(url: str) -> str:
     return url if url.lower().startswith(("https://", "http://")) else "#"
 
 
-class ShelledPlanPage:
-    """Shelled power-up: stateful requirement tracker + plan page.
+class TrackedPlanPage:
+    """Requirement tracker + plan page: publish, render, and re-solve on outside events.
 
-    Re-solving happens locally in `resolve`. In real mode each new revision is also pushed to
-    Shelled via `_publish_to_shelled`. Config: SHELLED_API_BASE, SHELLED_API_KEY.
+    Runs entirely on Transfer Pal's server. (It used to be called ShelledPlanPage and had a
+    placeholder "publish to Shelled" API call; there's no evidence Shelled hosts plan pages, so
+    that call was removed.)
     """
 
-    BADGE = "Requirement tracker powered by Shelled"
-    # Never claim a sponsor integration that didn't run: mock mode doesn't call Shelled.
-    MOCK_BADGE = "Mock mode: re-solve runs locally; this plan is not published to Shelled"
+    MOCK_BADGE = "Mock mode: sample data; re-solve runs locally on Transfer Pal's server"
+    BADGE = "Re-solve runs on Transfer Pal's server"
 
-    def __init__(
-        self,
-        renderer: LocalPlanPage,
-        api_base: str = "",
-        api_key: str = "",
-        mock: bool = True,
-        client: httpx.Client | None = None,
-    ) -> None:
+    def __init__(self, renderer: LocalPlanPage, mock: bool = True) -> None:
         self._renderer = renderer
-        self._api_base = api_base.rstrip("/")
-        self._api_key = api_key
         self._mock = mock
-        self._client = client
         self.published: list[tuple[str, int]] = []  # (plan id, revision) - handy in tests
 
     def publish(self, plan: Plan) -> str:
-        url = self._renderer.publish(plan)
-        if not self._mock:
-            self._publish_to_shelled(plan, url)
         self.published.append((plan.id, plan.revision))
-        return url
+        return self._renderer.publish(plan)
 
     def render_html(self, plan: Plan) -> str:
         return self._renderer.render_html(plan, badge=self.MOCK_BADGE if self._mock else self.BADGE)
 
     def apply_event(self, plan: Plan, event: PlanEvent) -> list[PlanChange]:
-        # The caller re-publishes when changes come back, which pushes the new revision.
+        # The caller re-publishes when changes come back.
         return resolve(plan, event)
-
-    def _publish_to_shelled(self, plan: Plan, url: str) -> None:
-        # TODO(real): replace with Shelled's documented publish/update call once Steven signs
-        # in. Payload: the plan JSON plus the local URL as the canonical link.
-        if not (self._api_base and self._api_key):
-            log.warning("Shelled not configured; plan %s served locally only", plan.id)
-            return
-        client = self._client or httpx.Client(timeout=10.0)
-        resp = client.put(
-            f"{self._api_base}/plans/{plan.id}",
-            headers={"Authorization": f"Bearer {self._api_key}"},
-            json={"plan": plan.model_dump(), "url": url},
-        )
-        resp.raise_for_status()

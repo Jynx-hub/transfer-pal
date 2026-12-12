@@ -10,7 +10,8 @@ points with `grep -rn "TODO(real)" src`.
 - [ ] Real-phone test: text first, check the first reply has no link, check the plan link arrives as the 2nd message.
 
 ## Day 2 — Luxor: ATE
-- [ ] Get a Luxor key and wire `LuxorSandboxBrowser` to the real session API.
+- [ ] Confirm in the event app that Luxor is a power-up (the site lists Shelled AI + Nebius; see `docs/POWERUP_PROOF_PLAN.md`).
+- [ ] Get a Luxor key and implement `LuxorSandboxBrowser` with Luxor's official SDK (one sandbox run per fetch; show the sandbox id on the plan page).
 - [ ] Drive the real ATE form (institution search, then course list) and write the ATE results HTML parser in `LuxorAteAdapter`.
 - [ ] Cache ATE results per institution (SQLite, with a TTL) so repeat questions don't re-render.
 - [ ] Verify `DEFAULT_ATE_SOURCE_URL` and deep-link to the institution's page when possible.
@@ -22,7 +23,7 @@ points with `grep -rn "TODO(real)" src`.
 - [ ] Replace the SAMPLE DATA fixtures with recorded real pages (labeled as recorded snapshots) for offline tests.
 
 ## Day 4 — Shelled
-- [ ] Get a Shelled key and implement `ShelledPlanPage._publish_to_shelled`.
+- [ ] Sign in to Shelled AI and build one piece of the product there (build proof + private 3-line note). No runtime API: `TrackedPlanPage` stays local.
 - [ ] Trigger re-solves from real signals: poll the chosen sections' seats (Luxor) and re-check ATE nightly.
 - [ ] Plan page polish: mobile layout, core-tracker progress bar, "copy link" button.
 

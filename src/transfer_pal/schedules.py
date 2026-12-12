@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from .catalog import get_college, live_colleges, load_json
-from .luxor import SCHEDULE_EMBED_ID, LuxorBrowser, extract_embedded_json
+from .luxor import SCHEDULE_EMBED_ID, LuxorBrowser, LuxorNotConnected, extract_embedded_json
 from .models import Section
 
 
@@ -45,7 +45,8 @@ class FixtureScheduleAdapter:
 
 
 class LuxorScheduleAdapter:
-    """Renders the college's schedule page in a Luxor sandbox browser, then parses it."""
+    """Renders the college's schedule page through a LuxorBrowser, then parses it. In mock mode
+    that's MockLuxorBrowser serving fixtures; the real Luxor browser isn't wired yet."""
 
     def __init__(self, college_key: str, browser: LuxorBrowser, url: str) -> None:
         self.college_key = college_key
@@ -53,7 +54,10 @@ class LuxorScheduleAdapter:
         self._url = url
 
     def sections(self, term: str) -> list[Section]:
-        page = self._browser.render(self._url)
+        try:
+            page = self._browser.render(self._url)
+        except LuxorNotConnected as exc:
+            raise ScheduleUnavailable(str(exc)) from exc
         if page.status != 200:
             raise ScheduleUnavailable(f"{self.college_key} schedule returned HTTP {page.status}")
         data = extract_embedded_json(page, SCHEDULE_EMBED_ID)

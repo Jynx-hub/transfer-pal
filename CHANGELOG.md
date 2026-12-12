@@ -167,3 +167,17 @@ should not count as progress made during the week:
   cache in the state store (SQLite table `cache`, so it survives restarts). `ATE_CACHE_TTL_HOURS`
   (default 24, 0 = off). Failures are never cached. Hit/miss counters for tests.
 - Tests: `tests/test_ate_cache.py` (+5).
+
+### Power-up honesty: no invented Luxor/Shelled endpoints
+- `LuxorSandboxBrowser` no longer calls guessed endpoints (`/sessions`, `/goto`, `/content`,
+  `LUXOR_API_BASE`). It makes no network calls and raises `LuxorNotConnected`, which the ATE and
+  schedule adapters report as "unavailable". Its docstring says what a real version needs.
+- `ShelledPlanPage` → `TrackedPlanPage` (a local tracker). The guessed `PUT /plans/{id}` call, the
+  `SHELLED_*` config and the "powered by Shelled" badge are gone; plan pages never name a sponsor.
+- Demo and CLI wording: "MockLuxorBrowser calls (fixtures, no real sandbox)", "local re-solve".
+- New `docs/POWERUP_PROOF_PLAN.md`: the minimal real integration for each, what Steven must sign in
+  for, cost, and the proof judges can check. It flags an open question: the event site lists the
+  power-ups as Shelled AI and Nebius, with Luxor as a sponsor.
+- README sponsor table, env table and TASKS Day 2/4 rewritten to match. `TODO(real)` markers: 18 → 11.
+- Tests: rewritten Luxor/tracker tests plus a guard that fails if the guessed endpoints return
+  (net +2).

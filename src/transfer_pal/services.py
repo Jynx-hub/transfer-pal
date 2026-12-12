@@ -13,7 +13,7 @@ from .limits import RateLimiter
 from .linq import LinqAdapter, LinqSandboxGuard, MessagingAdapter, MockAdapter, OutboundMessage
 from .luxor import LuxorBrowser, LuxorSandboxBrowser, MockLuxorBrowser
 from .parsing import LlmParser, build_parser
-from .plan import LocalPlanPage, ShelledPlanPage
+from .plan import LocalPlanPage, TrackedPlanPage
 from .schedules import build_schedule_adapters
 from .store import StateStore, build_store
 
@@ -26,7 +26,7 @@ class Services:
     parser: LlmParser
     browser: LuxorBrowser
     ate: AteAdapter
-    plan_builder: ShelledPlanPage
+    plan_builder: TrackedPlanPage
     bot: TransferPal
 
 
@@ -49,19 +49,14 @@ def build_services(
         messenger = LinqAdapter(
             guard, settings.linq_api_base, settings.linq_api_key, settings.linq_from_number
         )
-        browser = LuxorSandboxBrowser(settings.luxor_api_base, settings.luxor_api_key)
+        browser = LuxorSandboxBrowser(settings.luxor_api_key)  # not wired yet: lookups fail honestly
         ate = LuxorAteAdapter(browser, settings.ate_source_url)
         schedules = build_schedule_adapters(browser, all_via_luxor=True)
 
     if settings.ate_cache_ttl_hours > 0:
         ate = CachedAteAdapter(ate, store, ttl_seconds=settings.ate_cache_ttl_hours * 3600)
 
-    plan_builder = ShelledPlanPage(
-        LocalPlanPage(settings.public_base_url),
-        api_base=settings.shelled_api_base,
-        api_key=settings.shelled_api_key,
-        mock=settings.is_mock,
-    )
+    plan_builder = TrackedPlanPage(LocalPlanPage(settings.public_base_url), mock=settings.is_mock)
     parser = build_parser(settings)
     bot_kwargs = {
         "today": today,

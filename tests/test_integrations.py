@@ -1,14 +1,13 @@
-"""Power-up integration points (Luxor, Shelled) and config hygiene. No network calls."""
+"""Power-up integration points (Luxor adapter, plan tracker) and config hygiene. No network calls."""
 
 from __future__ import annotations
 
-import httpx
 import pytest
 
 from transfer_pal.ate import AteUnavailable, LuxorAteAdapter, UnknownInstitution
 from transfer_pal.config import Settings
 from transfer_pal.linq import LinqAdapter, LinqSandboxGuard
-from transfer_pal.luxor import BrowserPage, LuxorSandboxBrowser, MockLuxorBrowser
+from transfer_pal.luxor import BrowserPage, LuxorNotConnected, LuxorSandboxBrowser, MockLuxorBrowser
 from transfer_pal.schedules import LuxorScheduleAdapter, ScheduleUnavailable
 from transfer_pal.store import InMemoryStore
 
@@ -50,33 +49,38 @@ def test_luxor_schedule_403_is_an_error():
 
 def test_real_clients_need_config():
     with pytest.raises(ValueError):
-        LuxorSandboxBrowser("", "")
-    with pytest.raises(ValueError):
         LinqAdapter(LinqSandboxGuard(InMemoryStore()), "", "", "")
 
 
-def test_luxor_sandbox_browser_sends_key_only_in_header():
-    seen = []
+def test_luxor_sandbox_browser_is_honestly_unwired():
+    # No invented endpoints: the real browser makes no network calls and says it isn't wired.
+    b = LuxorSandboxBrowser(FAKE)
+    with pytest.raises(LuxorNotConnected, match="not wired"):
+        b.render("https://www.dallascollege.edu/courses/")
+    with pytest.raises(LuxorNotConnected):
+        b.post_form("https://ate.example/", {"institution_key": "dallas"})
+    assert FAKE not in repr(b) and FAKE not in str(vars(b))
+    assert "LUXOR_API_KEY is not set" in str(LuxorSandboxBrowser()._not_connected("x"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        if request.url.path.endswith("/sessions") and request.method == "POST":
-            return httpx.Response(200, json={"id": "s1"})
-        if request.url.path.endswith("/goto"):
-            return httpx.Response(200, json={"status": 200})
-        if request.url.path.endswith("/content"):
-            return httpx.Response(200, text="<html>ok</html>")
-        return httpx.Response(200, json={})
 
-    b = LuxorSandboxBrowser("https://luxor.invalid", FAKE, client=httpx.Client(transport=httpx.MockTransport(handler)))
-    page = b.render("https://www.dallascollege.edu/courses/")
-    assert page.status == 200 and page.html == "<html>ok</html>"
-    assert all(r.headers["authorization"] == f"Bearer {FAKE}" for r in seen)
-    assert all(FAKE not in str(r.url) and FAKE.encode() not in r.content for r in seen)
+def test_unwired_luxor_surfaces_as_unavailable_not_a_crash():
+    with pytest.raises(AteUnavailable):
+        LuxorAteAdapter(LuxorSandboxBrowser(FAKE), "https://ate.example/").lookup("dallas")
+    with pytest.raises(ScheduleUnavailable):
+        LuxorScheduleAdapter("dallas", LuxorSandboxBrowser(FAKE), "https://x").sections("Spring 2027")
+
+
+def test_no_invented_power_up_endpoints_or_config():
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parent.parent / "src" / "transfer_pal"
+    code = "\n".join(p.read_text() for p in src.rglob("*.py"))
+    for invented in ("/sessions", "/goto", "/content", "SHELLED_API", "LUXOR_API_BASE", "_publish_to_shelled"):
+        assert invented not in code, invented
 
 
 def test_settings_repr_hides_secrets():
-    s = Settings.from_env({"LLM_API_KEY": FAKE, "LUXOR_API_KEY": FAKE, "SHELLED_API_KEY": FAKE,
+    s = Settings.from_env({"LLM_API_KEY": FAKE, "LUXOR_API_KEY": FAKE,
                            "LINQ_API_KEY": FAKE, "LINQ_WEBHOOK_SECRET": FAKE})
     assert FAKE not in repr(s)
     assert s.is_mock and not s.llm_configured

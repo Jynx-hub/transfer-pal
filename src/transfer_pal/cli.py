@@ -1,7 +1,7 @@
 """Local chat simulator: python -m transfer_pal.cli
 
-Runs fully in mock mode (fixtures, MockAdapter, mock Luxor/Shelled). Commands:
-  /fill <college_key> <crn>     simulate a section filling up (triggers a Shelled re-solve)
+Runs fully in mock mode (fixtures, MockAdapter, MockLuxorBrowser). Commands:
+  /fill <college_key> <crn>     simulate a section filling up (triggers a re-solve)
   /noeq <college_key> <course>  simulate ATE saying "no equivalent" (e.g. /noeq dallas ENGL 2322)
   /quit
 """

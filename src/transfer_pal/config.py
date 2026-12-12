@@ -51,11 +51,10 @@ class Settings:
     linq_from_number: str = ""
     linq_webhook_secret: str = field(default="", repr=False)
 
-    luxor_api_base: str = ""
+    # Luxor power-up: only the key is read. The real integration isn't wired (see luxor.py).
     luxor_api_key: str = field(default="", repr=False)
-
-    shelled_api_base: str = ""
-    shelled_api_key: str = field(default="", repr=False)
+    # Shelled power-up: no runtime config. Shelled is used to *build* part of the product, and
+    # the proof lives in docs/POWERUP_PROOF_PLAN.md, not in an API call from this server.
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -79,10 +78,7 @@ class Settings:
             linq_api_key=get("LINQ_API_KEY"),
             linq_from_number=get("LINQ_FROM_NUMBER"),
             linq_webhook_secret=get("LINQ_WEBHOOK_SECRET"),
-            luxor_api_base=get("LUXOR_API_BASE").rstrip("/"),
             luxor_api_key=get("LUXOR_API_KEY"),
-            shelled_api_base=get("SHELLED_API_BASE").rstrip("/"),
-            shelled_api_key=get("SHELLED_API_KEY"),
         )
 
     @property

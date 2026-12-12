@@ -44,16 +44,16 @@ iMessage ──Linq──> POST /webhooks/linq ─┐            python -m trans
    1. LinqSandboxGuard: user texts first · 1st outbound has no link · ≤100 contacts
    2. LlmParser ── RuleBasedParser (mock/tests)  |  OpenAICompatibleParser (LLM_* env, falls back to rules)
    3. send "Checking UT's transfer database and the live schedule..."
-   4. AteAdapter ── FixtureAteAdapter (SAMPLE DATA)  |  LuxorAteAdapter (Luxor browser POSTs the ATE form)
+   4. AteAdapter ── CachedAteAdapter(TTL) ─ FixtureAteAdapter (SAMPLE DATA) | LuxorAteAdapter (browser POSTs the ATE form)
    5. ScheduleAdapter per college (TCCN match)
-        Dallas College ─ LuxorScheduleAdapter (site 403s plain fetch) ─ MockLuxorBrowser | LuxorSandboxBrowser
-        ACC / Collin / Lone Star ─ FixtureScheduleAdapter (mock) | Luxor (real)
+        Dallas College ─ LuxorScheduleAdapter (site 403s plain fetch) ─ MockLuxorBrowser | LuxorSandboxBrowser (NOT WIRED)
+        ACC / Collin / Lone Star ─ FixtureScheduleAdapter (mock) | Luxor (real, not wired)
         any other school ─ UT equivalent + link to its class search (no price, no seats)
    6. ranking.py: 3 cheapest open sections, one per college+course, "Reply 1-3"
    7. reply "2": confirm + covered/missing core areas, then the plan link in a 2nd message
-   8. PlanPageBuilder ── ShelledPlanPage (re-solve on section filled / ATE no-equivalent)
+   8. PlanPageBuilder ── TrackedPlanPage (local re-solve on section filled / ATE no-equivalent)
                           └─ LocalPlanPage: server-rendered HTML at GET /plan/{id} (no login)
-   StateStore ── InMemoryStore (default) | SqliteStore (TRANSFER_PAL_DB=path.db)
+   StateStore ── SqliteStore (servers: data/transfer-pal.db) | InMemoryStore (tests, demo, CLI)
 ```
 
 | Module | Role |
@@ -61,13 +61,16 @@ iMessage ──Linq──> POST /webhooks/linq ─┐            python -m trans
 | `linq/rules.py` | Sandbox rules, enforced on every send and receive |
 | `linq/adapters.py` | `MessagingAdapter` base, `MockAdapter`, `LinqAdapter`, webhook parsing and signature check |
 | `parsing.py` | `LlmParser` protocol, rule-based parser, OpenAI-compatible parser |
-| `ate.py` | `AteAdapter` (fixture or Luxor), "Counts at UT?" helpers |
-| `luxor.py` | `LuxorBrowser` protocol, `MockLuxorBrowser`, `LuxorSandboxBrowser` (real) |
+| `ate.py` | `AteAdapter` (fixture or Luxor), `CachedAteAdapter` (TTL), "Counts at UT?" helpers |
+| `luxor.py` | `LuxorBrowser` protocol, `MockLuxorBrowser`, `LuxorSandboxBrowser` (not wired; raises `LuxorNotConnected`) |
 | `schedules.py` | Per-college schedule adapters |
 | `search.py`, `ranking.py` | Join ATE with sections, then rank |
-| `plan.py` | `PlanPageBuilder`, `ShelledPlanPage`, `LocalPlanPage`, re-solve, core coverage |
+| `plan.py` | `PlanPageBuilder`, `TrackedPlanPage`, `LocalPlanPage`, re-solve, core coverage, plan HTML |
+| `pricing.py` | Residency tiers (in-district / out-of-district / out-of-state), SAMPLE rates |
+| `limits.py`, `logs.py` | Per-contact rate limit; JSON logs with no message bodies or numbers |
+| `web.py` | Landing page, sample plan, friendly 404 |
 | `bot.py` | Conversation engine |
-| `app.py` | FastAPI: `/webhooks/linq`, `/plan/{id}`, `/health`, mock-only `/dev/*` |
+| `app.py` | FastAPI: `/`, `/healthz`, `/webhooks/linq` (deduped), `/plan/{id}`, `/plan/sample`, mock-only `/dev/*` |
 
 ### Things you can text
 
@@ -97,13 +100,19 @@ In mock mode:
 The tracker drops every option the event invalidates and swaps in the cheapest valid alternative. If nothing
 is left, the requirement is marked unmet. The student gets a "Heads up" text with the updated plan link.
 
-## Sponsor integrations (Merry Shipmas: 2 power-ups)
+## Sponsor integrations
 
-| Sponsor | Role | Mock (default) | Real |
+**Nothing below has run against a real sponsor service yet.** Mock mode is labeled as such everywhere.
+
+| Sponsor | Role | Today | What a real proof needs |
 |---|---|---|---|
-| **Linq** (track) | iMessage in and out | `MockAdapter` + CLI simulator; webhook works locally | `LinqAdapter` sends via `LINQ_API_BASE`; webhook HMAC check with `LINQ_WEBHOOK_SECRET`. Endpoint and payload shapes are `TODO(real)` |
-| **Luxor** (power-up 1) | Sandbox browser that POSTs the ATE form and renders college schedules (Dallas College 403s plain fetch) | `MockLuxorBrowser` serves fixture pages; the Dallas College schedule goes through it in the demo | `LuxorSandboxBrowser` (`LUXOR_API_BASE`, `LUXOR_API_KEY`). Session API calls and the real HTML parsers are `TODO(real)` |
-| **Shelled** (power-up 2) | Stateful requirement tracker and plan page that re-solves when a section fills or ATE says no equivalent | Re-solve runs locally; page served at `/plan/{id}` | `ShelledPlanPage._publish_to_shelled` (`SHELLED_API_BASE`, `SHELLED_API_KEY`) is `TODO(real)` |
+| **Linq** (track) | iMessage in and out | `MockAdapter` + CLI simulator; the webhook works locally, with dedupe and strict parsing | Sandbox sign-in; pin the payload, send endpoint and signature header (`TODO(real)` in `linq/adapters.py`); a real-phone round trip |
+| **Luxor** | Run a headless browser for pages that block plain fetches (ATE form, Dallas College schedule) | **Adapter only.** `MockLuxorBrowser` serves fixtures; `LuxorSandboxBrowser` makes no calls and raises `LuxorNotConnected` | One real sandbox run via Luxor's official SDK that fetches one schedule page; show the sandbox id and time on the plan page |
+| **Shelled AI** | Build proof: use Shelled to build part of the product | **Not used yet.** The plan tracker is Transfer Pal's own code (`TrackedPlanPage`) and never claims Shelled | Build one piece (e.g. a plan viewer) in Shelled; keep the link, prompt history and the 3-line note |
+
+Details, costs and judge-checkable proof: [`docs/POWERUP_PROOF_PLAN.md`](docs/POWERUP_PROOF_PLAN.md).
+Open question there: the event site lists the power-ups as Shelled AI and Nebius, with Luxor as a sponsor.
+Steven should confirm in the event app.
 
 The LLM parser is a generic, provider-agnostic adapter, not a sponsor integration. It works with any
 OpenAI-compatible endpoint (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) and is used only in real mode
@@ -117,13 +126,15 @@ ships, because this workspace blocks writing `.env*` files; this table replaces 
 | Var | Purpose |
 |---|---|
 | `TRANSFER_PAL_MODE` | `mock` (default) or `real` |
-| `PUBLIC_BASE_URL` | Base for plan links (default `http://localhost:8000`) |
-| `TRANSFER_PAL_DB` | SQLite path; empty or `:memory:` means in-memory |
+| `PUBLIC_BASE_URL` | Base for plan links (default `http://localhost:$PORT`, PORT defaults to 8000) |
+| `TRANSFER_PAL_DB` | SQLite path (default `data/transfer-pal.db`, git-ignored); `:memory:` for in-memory |
+| `RATE_LIMIT_PER_10_MIN` | Inbound texts per contact per 10 min (default 20; 0 = off) |
+| `MAX_TEXT_CHARS` | Longer texts get a friendly "too long" reply (default 1000) |
+| `ATE_CACHE_TTL_HOURS` | ATE result cache per college (default 24; 0 = off) |
 | `ATE_SOURCE_URL` | ATE link the bot cites |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible parser |
 | `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | Linq |
-| `LUXOR_API_BASE`, `LUXOR_API_KEY` | Luxor power-up |
-| `SHELLED_API_BASE`, `SHELLED_API_KEY` | Shelled power-up |
+| `LUXOR_API_KEY` | Luxor (read, but the integration isn't wired yet) |
 
 Secrets are kept out of `Settings.__repr__` and are only ever sent in `Authorization` headers.
 
@@ -132,9 +143,11 @@ Secrets are kept out of `Settings.__repr__` and are only ever sent in `Authoriza
 1. **Linq:** sign in to the Merry Shipmas sandbox and get the API key, sandbox number and webhook secret. Point the
    webhook at `https://<public host>/webhooks/linq`. Confirm the send endpoint, payload shape and signature
    header (all marked `TODO(real)` in `linq/adapters.py`).
-2. **Luxor:** create an API key and confirm the session, navigate and content endpoints. Then write the real ATE
-   and Dallas College HTML parsers (`TODO(real)` in `luxor.py`, `ate.py`, `schedules.py`).
-3. **Shelled:** create an API key and confirm the publish/update call (`TODO(real)` in `plan.py`).
+2. **Luxor:** confirm in the event app that Luxor is a power-up; then sign in, add billing, create a key, and
+   approve one sandbox run (see `docs/POWERUP_PROOF_PLAN.md`). Then the real ATE and Dallas College parsers
+   (`TODO(real)` in `luxor.py`, `ate.py`, `schedules.py`).
+3. **Shelled:** sign in to Shelled AI, build one piece of the product there, keep the build proof and write
+   the 3-line note. No API key is needed by this server.
 4. **LLM (optional):** any OpenAI-compatible endpoint and key. Metered calls cost money, so get approval first.
 5. **Public URL** for the webhook and plan links (tunnel or deploy), plus `PUBLIC_BASE_URL`.
 

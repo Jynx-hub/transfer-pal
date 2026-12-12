@@ -11,7 +11,7 @@ import time
 from typing import Callable, Protocol
 
 from .catalog import DATA_DIR, get_college, load_json
-from .luxor import ATE_EMBED_ID, LuxorBrowser, extract_embedded_json
+from .luxor import ATE_EMBED_ID, LuxorBrowser, LuxorNotConnected, extract_embedded_json
 from .models import Equivalency
 
 
@@ -58,7 +58,8 @@ class FixtureAteAdapter:
 
 
 class LuxorAteAdapter:
-    """Looks up ATE for any institution by driving the ATE form in a Luxor sandbox browser."""
+    """Looks up ATE by driving the ATE form in a browser. In mock mode the browser is
+    MockLuxorBrowser; the real Luxor browser isn't wired yet (see luxor.py)."""
 
     def __init__(self, browser: LuxorBrowser, source_url: str) -> None:
         self._browser = browser
@@ -68,9 +69,12 @@ class LuxorAteAdapter:
         college = get_college(college_key)
         if college is None:
             raise UnknownInstitution(college_key)
-        page = self._browser.post_form(
-            self.source_url, {"institution_key": college.key, "institution": college.name}
-        )
+        try:
+            page = self._browser.post_form(
+                self.source_url, {"institution_key": college.key, "institution": college.name}
+            )
+        except LuxorNotConnected as exc:
+            raise AteUnavailable(str(exc)) from exc
         if page.status != 200:
             raise AteUnavailable(f"ATE returned HTTP {page.status}")
         data = extract_embedded_json(page, ATE_EMBED_ID)

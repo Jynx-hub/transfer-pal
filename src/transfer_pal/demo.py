@@ -42,7 +42,7 @@ def run(out=print) -> int:
         out("!! no plan was created")
         return 1
     chosen = plan.requirements[0].chosen
-    out(f"--- event: CRN {chosen.crn} at {chosen.college_name} just filled (Shelled re-solve) ---")
+    out(f"--- event: CRN {chosen.crn} at {chosen.college_name} just filled (local re-solve) ---")
     svc.bot.handle_plan_event(plan.id, PlanEvent(type="section_filled", college_key=chosen.college_key, crn=chosen.crn))
     out("")
 
@@ -56,7 +56,7 @@ def run(out=print) -> int:
     out(f"  covered: {', '.join(covered)}")
     out(f"  missing: {', '.join(missing)}")
     luxor_calls = getattr(svc.browser, "calls", [])
-    out(f"  Luxor (mock) browser calls: {len(luxor_calls)}; Shelled publishes: {len(svc.plan_builder.published)}")
+    out(f"  MockLuxorBrowser calls (fixtures, no real sandbox): {len(luxor_calls)}; plan publishes: {len(svc.plan_builder.published)}")
     out(f"  outbound texts: {len(svc.messenger.outbox)}")
     return 0
 

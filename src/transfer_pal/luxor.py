@@ -1,28 +1,25 @@
-"""Luxor power-up: a sandbox browser for pages that block plain HTTP fetches.
+"""Luxor power-up (adapter only, not wired yet): a browser that runs in a Luxor sandbox.
 
 Two jobs need a real browser:
   * POSTing UT's ATE (transfer equivalency) form and reading the result page.
   * Rendering a college's class schedule. Dallas College returns 403 to a plain fetch.
 
-`LuxorBrowser` is the interface. `MockLuxorBrowser` serves pages built from the local fixtures
-(the JSON is embedded in the page, so the adapters exercise the same parse path).
-`LuxorSandboxBrowser` is the real integration point; see the TODO(real) markers.
+`LuxorBrowser` is the interface the rest of the app uses. `MockLuxorBrowser` serves pages built from
+the local fixtures (the JSON is embedded in the page, so the adapters exercise the same parse path).
+`LuxorSandboxBrowser` is where the real integration goes. It makes no network calls today: no
+Luxor API has been called from this repo, and earlier placeholder endpoints were removed because
+they were guesses. See docs/POWERUP_PROOF_PLAN.md for the minimal real integration.
 """
 
 from __future__ import annotations
 
 import html as html_lib
 import json
-import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-import httpx
-
 from .catalog import colleges, load_json
-
-log = logging.getLogger(__name__)
 
 SCHEDULE_EMBED_ID = "transfer-pal-schedule"
 ATE_EMBED_ID = "transfer-pal-ate"
@@ -85,66 +82,34 @@ class MockLuxorBrowser:
         return BrowserPage(url=url, status=200, html="<html><body>No institution found</body></html>")
 
 
-class LuxorSandboxBrowser:
-    """Real Luxor sandbox browser client (power-up).
+class LuxorNotConnected(RuntimeError):
+    """The real Luxor integration isn't wired yet, so no sandbox ran."""
 
-    Config: LUXOR_API_BASE, LUXOR_API_KEY.
-    TODO(real): the session/goto/content endpoint names below are placeholders. Replace them with
-    Luxor's documented API once Steven signs in and creates a key. The key is only ever sent in
-    the Authorization header and never logged.
+
+class LuxorSandboxBrowser:
+    """Real Luxor integration point (power-up). NOT WIRED: every call raises LuxorNotConnected.
+
+    What a real version needs (details in docs/POWERUP_PROOF_PLAN.md):
+      1. Steven signs in to Luxor, adds billing and creates an API key (LUXOR_API_KEY).
+      2. Use Luxor's official SDK or documented API to create a sandbox, run a small script in it
+         that loads the URL in a headless browser and prints the rendered HTML, then destroy it.
+      3. Return BrowserPage(url, status, html) and record the sandbox id + run time so the plan
+         page can show proof ("fetched via Luxor sandbox <id> at <time>").
+    Until then real mode fails honestly: ATE and schedule lookups report "unavailable".
     """
 
-    def __init__(self, api_base: str, api_key: str, client: httpx.Client | None = None) -> None:
-        if not (api_base and api_key):
-            raise ValueError("LuxorSandboxBrowser needs LUXOR_API_BASE and LUXOR_API_KEY")
-        self._base = api_base.rstrip("/")
-        self._headers = {"Authorization": f"Bearer {api_key}"}
-        self._client = client or httpx.Client(timeout=60.0)
+    def __init__(self, api_key: str = "") -> None:
+        self._configured = bool(api_key)  # the key itself is never stored in logs or reprs
 
-    def _session(self) -> str:
-        # TODO(real): POST /sessions -> {"id": ...}
-        resp = self._client.post(f"{self._base}/sessions", headers=self._headers, json={})
-        resp.raise_for_status()
-        return str(resp.json()["id"])
-
-    def _close(self, session_id: str) -> None:
-        # TODO(real): DELETE /sessions/{id}
-        try:
-            self._client.delete(f"{self._base}/sessions/{session_id}", headers=self._headers)
-        except httpx.HTTPError:
-            log.warning("luxor session close failed")
-
-    def _goto_and_read(self, session_id: str, url: str, script: str | None = None) -> BrowserPage:
-        # TODO(real): POST /sessions/{id}/goto, optional /evaluate, then GET /content
-        base = f"{self._base}/sessions/{session_id}"
-        resp = self._client.post(f"{base}/goto", headers=self._headers, json={"url": url})
-        resp.raise_for_status()
-        status = int(resp.json().get("status", 200))
-        if script:
-            self._client.post(
-                f"{base}/evaluate", headers=self._headers, json={"script": script}
-            ).raise_for_status()
-        content = self._client.get(f"{base}/content", headers=self._headers)
-        content.raise_for_status()
-        return BrowserPage(url=url, status=status, html=content.text)
+    def _not_connected(self, what: str) -> LuxorNotConnected:
+        # TODO(real): replace with a Luxor sandbox run via the official SDK (see class docstring).
+        hint = "" if self._configured else " (LUXOR_API_KEY is not set either)"
+        return LuxorNotConnected(f"Luxor sandbox browser is not wired yet; can't {what}{hint}")
 
     def render(self, url: str) -> BrowserPage:
-        session_id = self._session()
-        try:
-            return self._goto_and_read(session_id, url)
-        finally:
-            self._close(session_id)
+        raise self._not_connected("render a page")
 
     def post_form(self, url: str, fields: dict[str, str]) -> BrowserPage:
-        # TODO(real): map `fields` onto ATE's real form inputs (institution search, then
-        # course list). The selectors below are placeholders.
-        assignments = ";".join(
-            f"document.querySelector('[name={json.dumps(k)}]')?.setAttribute('value', {json.dumps(v)})"
-            for k, v in fields.items()
-        )
-        script = f"{assignments};document.querySelector('form')?.submit();"
-        session_id = self._session()
-        try:
-            return self._goto_and_read(session_id, url, script=script)
-        finally:
-            self._close(session_id)
+        # TODO(real): map `fields` onto ATE's real form inputs (institution search, then course
+        # list) inside the sandbox script.
+        raise self._not_connected("submit the ATE form")

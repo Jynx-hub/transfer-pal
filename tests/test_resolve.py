@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from transfer_pal.models import Option, Plan, PlanEvent, Requirement
-from transfer_pal.plan import LocalPlanPage, ShelledPlanPage, coverage_summary, resolve
+from transfer_pal.plan import LocalPlanPage, TrackedPlanPage, coverage_summary, resolve
 
 
 def opt(college, course, crn, price, core=("040",), seats=5):
@@ -74,14 +74,14 @@ def test_coverage_counts_two_course_areas_as_partial():
     assert covered == []
 
 
-def test_shelled_page_renders_and_escapes():
-    page = ShelledPlanPage(LocalPlanPage("http://localhost:8000"))
+def test_tracked_page_renders_and_escapes():
+    page = TrackedPlanPage(LocalPlanPage("http://localhost:8000"))
     plan = make_plan()
     plan.history.append("<script>alert(1)</script>")
     assert page.publish(plan) == "http://localhost:8000/plan/p1"
     html = page.render_html(plan)
     assert "<script>alert" not in html and "&lt;script&gt;" in html
-    assert "SAMPLE DATA" in html and "Shelled" in html
+    assert "SAMPLE DATA" in html and "Mock mode" in html
     assert page.published == [("p1", 1)]
 
 
@@ -95,10 +95,11 @@ def test_coverage_counts_distinct_ut_courses():
     assert "U.S. History (060)" in coverage_summary(plan)[0]
 
 
-def test_mock_plan_page_does_not_claim_shelled_powered_it():
-    # B5: the mock page said "powered by Shelled" although Shelled was never called.
+def test_plan_page_never_claims_a_sponsor_ran():
+    # B5: the mock page said "powered by Shelled" although Shelled was never called. Shelled isn't
+    # called in real mode either, so neither page may claim it.
     plan = make_plan()
-    mock_html = ShelledPlanPage(LocalPlanPage("http://x")).render_html(plan)
-    assert "powered by Shelled" not in mock_html and "not published to Shelled" in mock_html
-    real_html = ShelledPlanPage(LocalPlanPage("http://x"), mock=False).render_html(plan)
-    assert "powered by Shelled" in real_html
+    for mock in (True, False):
+        html = TrackedPlanPage(LocalPlanPage("http://x"), mock=mock).render_html(plan)
+        assert "Shelled" not in html and "Luxor" not in html
+        assert "Transfer Pal&#x27;s server" in html
