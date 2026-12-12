@@ -31,7 +31,7 @@
     {
       "key": "lonestar",
       "name": "Lone Star College",
-      "aliases": ["lone star college", "lone star", "lsc"],
+      "aliases": ["lone star college", "lone star", "lonestar", "lsc"],
       "state": "TX",
       "live_schedule": true,
       "schedule_via": "fixture",

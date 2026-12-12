@@ -12,9 +12,9 @@
     {"code": "050", "label": "Visual & Performing Arts", "required_courses": 1,
      "keywords": ["visual and performing arts", "visual & performing arts", "performing arts", "fine arts", "creative arts", "art history", "arts", "art"]},
     {"code": "060", "label": "U.S. History", "required_courses": 2,
-     "keywords": ["american history", "u.s. history", "us history", "history"]},
+     "keywords": ["american history", "u.s. history", "us history", "history", "hist"]},
     {"code": "070", "label": "American & Texas Government", "required_courses": 2,
-     "keywords": ["american government", "texas government", "political science", "poli sci", "government", "gov"]},
+     "keywords": ["american government", "texas government", "political science", "poli sci", "government", "govt", "gov"]},
     {"code": "080", "label": "Social & Behavioral Sciences", "required_courses": 1,
      "keywords": ["social and behavioral", "social & behavioral", "social science", "behavioral", "psychology", "sociology", "economics", "social"]}
   ]

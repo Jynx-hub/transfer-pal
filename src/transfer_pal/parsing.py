@@ -17,7 +17,16 @@ from typing import Protocol
 
 import httpx
 
-from .catalog import College, colleges, core_areas, match_college, ut_course_prefixes
+from .catalog import (
+    FUZZY_CUTOFF,
+    College,
+    colleges,
+    core_areas,
+    match_college,
+    similar,
+    ut_course_prefixes,
+    words,
+)
 from .models import Intent
 
 log = logging.getLogger(__name__)
@@ -83,13 +92,31 @@ def _keyword_table() -> list[tuple[str, str]]:
     return sorted(pairs, key=lambda p: len(p[0]), reverse=True)
 
 
+# Real words that sit close to a keyword; never treat them as typos.
+FUZZY_STOPWORDS = {"waiting"}
+
+
+def _fuzzy_core_area(lower: str) -> str | None:
+    """Typo match on single-word keywords of 5+ letters ("humanites", "histroy", "goverment")."""
+    singles = [(kw, code) for kw, code in _keyword_table() if " " not in kw and len(kw) >= 5]
+    best: tuple[float, str] | None = None
+    for token in words(lower):
+        if len(token) < 5 or token in FUZZY_STOPWORDS:
+            continue
+        for kw, code in singles:
+            score = similar(token, kw)
+            if score >= FUZZY_CUTOFF and (best is None or score > best[0]):
+                best = (score, code)
+    return best[1] if best else None
+
+
 def detect_core_area(lower: str) -> str | None:
     if m := re.search(r"\b0(10|20|30|40|50|60|70|80)\b", lower):
         return "0" + m.group(1)
     for kw, code in _keyword_table():
         if re.search(rf"\b{re.escape(kw)}\b", lower):
             return code
-    return None
+    return _fuzzy_core_area(lower)
 
 
 def detect_modality(lower: str) -> str:

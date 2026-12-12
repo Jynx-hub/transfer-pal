@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -51,18 +52,54 @@ def live_colleges() -> list[College]:
     return [c for c in colleges().values() if c.live_schedule]
 
 
-def match_college(text: str) -> College | None:
-    """Find a known college mentioned in free text (longest alias wins)."""
-    lower = text.lower()
-    pairs = sorted(
+FUZZY_CUTOFF = 0.84  # "dalas" ~ "dallas" (0.91), "histroy" ~ "history" (0.86); "college" !~ "collin"
+
+
+def similar(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9&.']+", text.lower())
+
+
+def _alias_pairs() -> list[tuple[str, College]]:
+    return sorted(
         ((alias, college) for college in colleges().values() for alias in college.aliases),
         key=lambda p: len(p[0]),
         reverse=True,
     )
-    for alias, college in pairs:
+
+
+def match_college(text: str) -> College | None:
+    """Find a known college mentioned in free text (longest alias wins), tolerating typos."""
+    lower = text.lower()
+    for alias, college in _alias_pairs():
         if re.search(rf"\b{re.escape(alias)}\b", lower):
             return college
-    return None
+    return _fuzzy_college(words(text))
+
+
+def _fuzzy_college(tokens: list[str]) -> College | None:
+    """Typo match ("dalas college", "colin"). Every word of the alias must be close, words under 4
+    letters must match exactly, and at least one alias word must be 5+ letters, so "any community
+    college" never turns into "austin community college"."""
+    best: tuple[float, College] | None = None
+    for alias, college in _alias_pairs():
+        parts = alias.split()
+        if max(len(p) for p in parts) < 5:
+            continue
+        for i in range(len(tokens) - len(parts) + 1):
+            window = tokens[i : i + len(parts)]
+            scores = [
+                (1.0 if w == p else 0.0) if min(len(w), len(p)) < 4 else similar(w, p)
+                for w, p in zip(window, parts)
+            ]
+            if min(scores) >= FUZZY_CUTOFF:
+                score = sum(scores) / len(scores)
+                if best is None or score > best[0]:
+                    best = (score, college)
+    return best[1] if best else None
 
 
 @lru_cache(maxsize=1)

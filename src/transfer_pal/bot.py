@@ -28,7 +28,8 @@ ACK = "Checking UT's transfer database and the live schedule..."
 HELP = (
     "Hey, I'm Transfer Pal. Text me the UT credit you need and I'll find the cheapest class "
     "that ATE says transfers. Try: \"need a humanities credit for UT, fully online at Dallas "
-    "College this spring, cheapest\" or \"does HIST 1301 at Lone Star count at UT?\""
+    "College this spring, cheapest\" or \"does HIST 1301 at Lone Star count at UT?\"\n"
+    "Core areas I know: English comp, math, science, humanities, arts, US history, gov, social science."
 )
 
 

@@ -35,3 +35,14 @@ should not count as progress made during the week:
   rollback.
 - Tests: `tests/test_deploy.py` (+3) keep the documented env vars in sync with `config.py` and check
   that no secret values are in the recipe.
+
+### Typo tolerance in the rule parser
+- Core areas: misspelled single-word keywords of 5+ letters match by similarity ("humanites",
+  "humanties", "histroy", "goverment", "pyschology", "calclus"). Exact matches still win; a small
+  stoplist keeps real words like "waiting" from turning into "writing".
+- New keywords: "govt", "hist". New college alias: "lonestar".
+- Colleges: typo matching on aliases ("dalas college", "colin", "austin comunity college"). Every
+  alias word must be close and short words must match exactly, so "any community college", "Blinn
+  College", "Austin College" and "Dallas Baptist University" are not mistaken for demo colleges.
+- HELP now lists the core areas you can ask for (review: "I need a class" got no hint).
+- Tests: `tests/test_typos.py` (+18).
