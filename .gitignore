@@ -16,3 +16,4 @@ build/
 review.log
 .build2-prompt.txt
 build2.log
+.vercel
