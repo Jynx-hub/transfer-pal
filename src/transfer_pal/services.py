@@ -59,7 +59,7 @@ def build_services(
         mock=settings.is_mock,
     )
     parser = build_parser(settings)
-    bot_kwargs = {"today": today}
+    bot_kwargs = {"today": today, "max_text_chars": settings.max_text_chars}
     if new_id:
         bot_kwargs["new_id"] = new_id
     bot = TransferPal(store, messenger, parser, ate, schedules, plan_builder, **bot_kwargs)

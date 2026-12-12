@@ -78,6 +78,7 @@ class TransferPal:
         plan_builder: PlanPageBuilder,
         today: Callable[[], date] = date.today,
         new_id: Callable[[], str] = lambda: secrets.token_urlsafe(9),
+        max_text_chars: int = 1000,
     ) -> None:
         self.store = store
         self.messenger = messenger
@@ -87,6 +88,7 @@ class TransferPal:
         self.plan_builder = plan_builder
         self.today = today
         self.new_id = new_id
+        self.max_text_chars = max_text_chars
         # Webhooks run in a threadpool; a double-tapped "2" must not build two plans.
         self._chat_locks: dict[str, threading.Lock] = {}
         self._chat_locks_guard = threading.Lock()
@@ -110,6 +112,15 @@ class TransferPal:
             return False
 
         chat = self.store.get_chat(chat_id) or ChatState(chat_id=chat_id, contact=sender)
+        if len(text) > self.max_text_chars:
+            # Never parse (or send to a metered model) a wall of text; ask for the short version.
+            self._send(
+                chat,
+                f"That's a long one! Keep it under {self.max_text_chars} characters: just the UT credit you "
+                "need, plus a college or \"online\" if you care. e.g. \"humanities online, cheapest\"",
+            )
+            self.store.save_chat(chat)
+            return True
         intent = self._parse(chat, text)
         handler = {
             "find": self._find,

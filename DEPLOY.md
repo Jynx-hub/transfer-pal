@@ -32,6 +32,7 @@ Without Docker: `make run PORT=8123`.
 | `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | real mode | From the Linq Merry Shipmas sandbox. The webhook refuses unsigned posts in real mode |
 | `LUXOR_API_KEY` | real mode, Luxor proof | See `docs/POWERUP_PROOF_PLAN.md`; the adapter isn't wired yet |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | optional | Metered; off unless all three are set and approved |
+| `MAX_TEXT_CHARS` | optional | Longer texts get a friendly "too long" reply (default 1000) |
 
 ## Steps (once approved)
 

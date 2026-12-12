@@ -63,3 +63,8 @@ should not count as progress made during the week:
 - `StateStore.claim_message` records each id once (atomic `INSERT OR IGNORE` in SQLite, locked set
   in memory). A replayed webhook returns `{"ok": true, "duplicate": true}` and sends nothing.
 - Tests: `tests/test_dedupe.py` (+5), including a restart and an 8-thread replay race.
+
+### Inbound text length cap (review B9)
+- Texts over `MAX_TEXT_CHARS` (default 1000) get a friendly "That's a long one! Keep it under …"
+  reply with an example, and are never parsed, so a wall of text can't reach a metered LLM parser.
+- Tests: `tests/test_limits.py` (+2).
