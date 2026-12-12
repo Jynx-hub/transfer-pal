@@ -14,6 +14,8 @@ DEFAULT_ATE_SOURCE_URL = "https://utdirect.utexas.edu/apps/adm/tranequiv/"
 # Servers persist by default so plan links survive a restart. data/ is git-ignored.
 # Settings() built in code (tests, demo, CLI) stays in memory unless db_path is passed.
 DEFAULT_DB_PATH = "data/transfer-pal.db"
+# On Vercel the filesystem is read-only except /tmp (per instance, not durable).
+VERCEL_DB_PATH = "/tmp/transfer-pal.db"
 
 
 def _int(value: str, default: int) -> int:
@@ -63,10 +65,20 @@ class Settings:
         def get(name: str, default: str = "") -> str:
             return (env.get(name) or default).strip()
 
+        public_base_url = get("PUBLIC_BASE_URL")
+        default_db_path = DEFAULT_DB_PATH
+        if get("VERCEL"):
+            default_db_path = VERCEL_DB_PATH
+            public_base_url = (
+                public_base_url
+                or get("VERCEL_PROJECT_PRODUCTION_URL")
+                or get("VERCEL_URL")
+            )
+
         return cls(
             mode=get("TRANSFER_PAL_MODE", "mock").lower(),
-            public_base_url=_base_url(get("PUBLIC_BASE_URL"), get("PORT", "8000")),
-            db_path=get("TRANSFER_PAL_DB", DEFAULT_DB_PATH),
+            public_base_url=_base_url(public_base_url, get("PORT", "8000")),
+            db_path=get("TRANSFER_PAL_DB", default_db_path),
             ate_source_url=get("ATE_SOURCE_URL", DEFAULT_ATE_SOURCE_URL),
             max_text_chars=_int(get("MAX_TEXT_CHARS"), 1000),
             rate_limit_per_10_min=_int(get("RATE_LIMIT_PER_10_MIN"), 20),
