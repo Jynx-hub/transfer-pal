@@ -8,7 +8,7 @@ from datetime import date, datetime, timezone
 from typing import Callable
 
 from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
-from .catalog import colleges, core_display, get_college
+from .catalog import colleges, core_areas, core_display, get_college
 from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
 from .parsing import CHOICE_RE, LlmParser
@@ -40,6 +40,23 @@ def format_option(i: int, o: Option) -> str:
             f"{o.seats_open} seats open → UT {o.ut_course}"
         )
     return f"{i}) {o.course} {o.title} @ {o.college_name} → UT {o.ut_course} (no live seats/price; see class search)"
+
+
+def _slot_for(requirements: list[Requirement], code: str, ut_course: str) -> int | None:
+    """Index of the requirement a new pick replaces, or None to add it as a new row.
+
+    Core areas like U.S. History (060) need 2 different UT courses, so a pick only replaces a row
+    for the same UT course or an unmet row; otherwise it fills a free slot, and once the area is
+    full it replaces the oldest pick.
+    """
+    same = [i for i, r in enumerate(requirements) if r.code == code]
+    for i in same:
+        if requirements[i].chosen is None or requirements[i].chosen.ut_course == ut_course:
+            return i
+    area = core_areas().get(code)
+    if len(same) < (area.required_courses if area else 1):
+        return None
+    return same[0]
 
 
 def target_label(intent: Intent) -> str:
@@ -235,7 +252,11 @@ class TransferPal:
             chosen=picked,
             alternatives=[o for o in chat.candidates if o.key != picked.key],
         )
-        plan.requirements = [r for r in plan.requirements if r.code != code] + [req]
+        slot = _slot_for(plan.requirements, code, picked.ut_course)
+        if slot is None:
+            plan.requirements.append(req)
+        else:
+            plan.requirements[slot] = req
         plan.history.append(f"Picked {picked.course} @ {picked.college_name} for {req.label}")
         url = self.plan_builder.publish(plan)
         self.store.save_plan(plan)

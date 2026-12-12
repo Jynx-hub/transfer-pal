@@ -142,3 +142,41 @@ def test_webhook_signature_enforced_when_secret_set():
     r = client.post("/webhooks/linq", content=body, headers={"x-linq-signature": sig, "content-type": "application/json"})
     assert r.status_code == 200
     assert svc.messenger.messages_for(STUDENT)
+
+
+# --- regressions from docs/REVIEW.md ---------------------------------------------------------
+
+
+def test_same_ut_course_twice_does_not_fill_a_two_course_area(svc):
+    # B2: GOV 310L picked as a course, then again for the 070 core area, is still 1 of 2.
+    for text in ("gov 310l online", "1", "need gov online", "2"):
+        svc.bot.handle_inbound(STUDENT, STUDENT, text)
+    confirm = svc.messenger.messages_for(STUDENT)[-2]
+    assert "American & Texas Government (070) 1/2" in confirm
+    assert "Covers: no UT core areas yet" in confirm
+
+
+def test_second_pick_for_two_course_area_keeps_the_first():
+    # B1: HIS 315K then HIS 315L both count toward U.S. History (060); a repeat replaces in place.
+    from transfer_pal.bot import _slot_for
+    from transfer_pal.models import Option, Requirement
+
+    def req(ut, code="060"):
+        o = Option(college_key="acc", college_name="ACC", course="HIST", title="t", ut_course=ut,
+                   ut_core=[code], term="Spring 2027", class_search_url="u", ate_source_url="u")
+        return Requirement(code=code, kind="core", label=code, chosen=o)
+
+    reqs = [req("HIS 315K")]
+    assert _slot_for(reqs, "060", "HIS 315L") is None  # room for a 2nd course: add a row
+    assert _slot_for(reqs, "060", "HIS 315K") == 0  # same UT course: replace
+    reqs.append(req("HIS 315L"))
+    assert _slot_for(reqs, "060", "HIS 315X") == 0  # area full: replace the oldest
+    assert _slot_for([req("E 316L", "040")], "040", "E 316M") == 0  # 1-course area: replace
+    assert _slot_for([], "GOV 310L", "GOV 310L") is None
+
+
+def test_picking_history_twice_keeps_one_row(svc):
+    for text in ("need history online", "1", "need history online", "2"):
+        svc.bot.handle_inbound(STUDENT, STUDENT, text)
+    plan = svc.store.get_plan("plan-1")
+    assert [r.chosen.college_key for r in plan.requirements] == ["dallas"]

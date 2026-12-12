@@ -83,3 +83,13 @@ def test_shelled_page_renders_and_escapes():
     assert "<script>alert" not in html and "&lt;script&gt;" in html
     assert "SAMPLE DATA" in html and "Shelled" in html
     assert page.published == [("p1", 1)]
+
+
+def test_coverage_counts_distinct_ut_courses():
+    plan = make_plan()
+    plan.requirements[0].chosen = opt("acc", "HIST 1301", "1", 100, core=("060",))
+    twin = plan.requirements[0].model_copy(update={"chosen": opt("dallas", "HIST 1301", "2", 90, core=("060",))})
+    plan.requirements.append(twin)
+    assert "U.S. History (060) 1/2" in coverage_summary(plan)[1]  # same UT course twice
+    plan.requirements[1].chosen = plan.requirements[1].chosen.model_copy(update={"ut_course": "HIS 315L"})
+    assert "U.S. History (060)" in coverage_summary(plan)[0]

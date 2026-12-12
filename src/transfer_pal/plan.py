@@ -57,13 +57,14 @@ class AreaStatus:
 
 
 def coverage(plan: Plan) -> list[AreaStatus]:
-    counts: dict[str, int] = {}
+    # Count distinct UT courses: taking GOV 310L twice doesn't fill the 2-course 070 area.
+    ut_courses: dict[str, set[str]] = {}
     for req in plan.requirements:
         if req.chosen:
             for code in req.chosen.ut_core:
-                counts[code] = counts.get(code, 0) + 1
+                ut_courses.setdefault(code, set()).add(req.chosen.ut_course)
     return [
-        AreaStatus(a.code, a.label, counts.get(a.code, 0), a.required_courses)
+        AreaStatus(a.code, a.label, len(ut_courses.get(a.code, ())), a.required_courses)
         for a in core_areas().values()
     ]
 
