@@ -37,6 +37,8 @@ def _base_url(public: str, port: str) -> str:
 @dataclass(frozen=True)
 class Settings:
     mode: str = "mock"  # "mock" | "real"
+    # "live" | "sample". Real mode + "sample" texts over real Linq but answers from the fixtures.
+    data_source: str = "live"
     public_base_url: str = "http://localhost:8000"
     db_path: str = ":memory:"
     ate_source_url: str = DEFAULT_ATE_SOURCE_URL
@@ -77,6 +79,7 @@ class Settings:
 
         return cls(
             mode=get("TRANSFER_PAL_MODE", "mock").lower(),
+            data_source=get("TRANSFER_PAL_DATA", "live").lower(),
             public_base_url=_base_url(public_base_url, get("PORT", "8000")),
             db_path=get("TRANSFER_PAL_DB", default_db_path),
             ate_source_url=get("ATE_SOURCE_URL", DEFAULT_ATE_SOURCE_URL),
@@ -96,6 +99,11 @@ class Settings:
     @property
     def is_mock(self) -> bool:
         return self.mode != "real"
+
+    @property
+    def uses_sample_data(self) -> bool:
+        """Mock mode, or real messaging over the SAMPLE DATA fixtures (TRANSFER_PAL_DATA=sample)."""
+        return self.is_mock or self.data_source == "sample"
 
     @property
     def llm_configured(self) -> bool:

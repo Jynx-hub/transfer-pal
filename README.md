@@ -135,6 +135,7 @@ ships, because this workspace blocks writing `.env*` files; this table replaces 
 | Var | Purpose |
 |---|---|
 | `TRANSFER_PAL_MODE` | `mock` (default) or `real` |
+| `TRANSFER_PAL_DATA` | `live` (default) or `sample`: with `real`, texts go over real Linq but answers come from the SAMPLE DATA fixtures (labeled as sample) |
 | `PUBLIC_BASE_URL` | Base for plan links (default `http://localhost:$PORT`, PORT defaults to 8000) |
 | `TRANSFER_PAL_DB` | SQLite path (default `data/transfer-pal.db`, git-ignored); `:memory:` for in-memory |
 | `RATE_LIMIT_PER_10_MIN` | Inbound texts per contact per 10 min (default 20; 0 = off) |
@@ -142,7 +143,7 @@ ships, because this workspace blocks writing `.env*` files; this table replaces 
 | `ATE_CACHE_TTL_HOURS` | ATE result cache per college (default 24; 0 = off) |
 | `ATE_SOURCE_URL` | ATE link the bot cites |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Optional OpenAI-compatible parser |
-| `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | Linq |
+| `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | Linq Partner API v3 (`https://api.linqapp.com/api/partner/v3`); the secret is the `whsec_...` webhook signing secret |
 | `LUXOR_API_KEY` | Luxor (read, but the integration isn't wired yet) |
 
 Secrets are kept out of `Settings.__repr__` and are only ever sent in `Authorization` headers.
@@ -150,8 +151,8 @@ Secrets are kept out of `Settings.__repr__` and are only ever sent in `Authoriza
 ## What needs Steven's sign-ins later
 
 1. **Linq:** sign in to the Merry Shipmas sandbox and get the API key, sandbox number and webhook secret. Point the
-   webhook at `https://<public host>/webhooks/linq`. Confirm the send endpoint, payload shape and signature
-   header (all marked `TODO(real)` in `linq/adapters.py`).
+   webhook at `https://<public host>/webhooks/linq`. Send, inbound parsing and Standard Webhooks signature
+   checks follow the Partner API v3 docs (`linq/adapters.py`).
 2. **Luxor:** confirm in the event app that Luxor is a power-up; then sign in, add billing, create a key, and
    approve one sandbox run (see `docs/POWERUP_PROOF_PLAN.md`). Then the real ATE and Dallas College parsers
    (`TODO(real)` in `luxor.py`, `ate.py`, `schedules.py`).

@@ -46,7 +46,7 @@ def create_app(services: Services | None = None) -> FastAPI:
     async def linq_webhook(request: Request, background: BackgroundTasks) -> dict:
         body = await request.body()
         secret = svc.settings.linq_webhook_secret
-        if secret and not verify_linq_signature(body, request.headers.get("x-linq-signature"), secret):
+        if secret and not verify_linq_signature(body, request.headers, secret):
             raise HTTPException(status_code=401, detail="bad signature")
         if not secret and not svc.settings.is_mock:
             raise HTTPException(status_code=503, detail="LINQ_WEBHOOK_SECRET is not set")

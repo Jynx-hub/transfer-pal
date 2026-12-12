@@ -26,10 +26,11 @@ Without Docker: `make run PORT=8123` (plan links follow the port unless `PUBLIC_
 |---|---|---|
 | `PORT` | always | The container listens here (default 8000) |
 | `TRANSFER_PAL_MODE` | always | `mock` (default) or `real`. Real mode makes billable calls: ask first |
+| `TRANSFER_PAL_DATA` | optional | `live` (default) or `sample`. `real` + `sample` = real Linq texting over the SAMPLE DATA fixtures (no Luxor) |
 | `TRANSFER_PAL_DB` | always | `/data/transfer-pal.db` in the image; `data/transfer-pal.db` locally; `:memory:` to opt out |
 | `PUBLIC_BASE_URL` | always on a host | The host's HTTPS URL, used in plan links. Unset: `http://localhost:$PORT` |
 | `ATE_SOURCE_URL` | optional | The ATE link the bot cites |
-| `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | real mode | From the Linq Merry Shipmas sandbox. The webhook refuses unsigned posts in real mode |
+| `LINQ_API_BASE`, `LINQ_API_KEY`, `LINQ_FROM_NUMBER`, `LINQ_WEBHOOK_SECRET` | real mode | From the Linq Merry Shipmas sandbox (`LINQ_API_BASE=https://api.linqapp.com/api/partner/v3`, secret is `whsec_...`). The webhook refuses unsigned posts in real mode |
 | `LUXOR_API_KEY` | Luxor proof only | Read but unused until the adapter is wired; see `docs/POWERUP_PROOF_PLAN.md` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | optional | Metered; off unless all three are set and approved |
 | `RATE_LIMIT_PER_10_MIN` | optional | Inbound texts per contact per 10 minutes (default 20; 0 = off) |

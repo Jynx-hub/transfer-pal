@@ -113,7 +113,7 @@ def test_signature():
     body = b'{"a":1}'
     secret = "fake-secret-for-tests"
     sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    assert verify_linq_signature(body, sig, secret)
-    assert verify_linq_signature(body, "sha256=" + sig, secret)
-    assert not verify_linq_signature(body, "deadbeef", secret)
-    assert not verify_linq_signature(body, None, secret)
+    assert verify_linq_signature(body, {"X-Linq-Signature": sig}, secret)
+    assert verify_linq_signature(body, {"x-linq-signature": "sha256=" + sig}, secret)
+    assert not verify_linq_signature(body, {"X-Linq-Signature": "deadbeef"}, secret)
+    assert not verify_linq_signature(body, {}, secret)

@@ -187,3 +187,15 @@ should not count as progress made during the week:
   sponsor table, storage), TASKS.md items finished today checked off (sign-in/key items left
   unchecked), `docs/REVIEW.md` gains a "Fixed since review" section.
 - Totals since the starting point: 18 commits of features/fixes, tests 72 → 218.
+
+### Real Linq texting (Partner API v3) and hybrid sample-data mode
+- Webhook signatures follow Standard Webhooks (`webhook-id`/`webhook-timestamp`/`webhook-signature`,
+  `whsec_` key, 5-minute timestamp tolerance). Legacy hex `X-Webhook-Signature`/`X-Linq-Signature`
+  is accepted only when no `webhook-signature` header is sent.
+- `LinqAdapter` sends `POST /chats/{chat_id}/messages` with `{"message": {"parts": [...]}}` (no `from`).
+- `parse_linq_webhook` reads `event_type` and both webhook versions (2026-02-03, 2025-01-01); it ignores
+  `message.sent`/delivered/read/failed, reactions, outbound messages and our own sends. Dedupe id:
+  message id, then `event_id`.
+- `TRANSFER_PAL_DATA=sample` with `TRANSFER_PAL_MODE=real`: real Linq messaging over the SAMPLE DATA
+  fixtures; plan pages keep the sample badge.
+- Tests: `tests/test_linq_webhook.py` (+17).

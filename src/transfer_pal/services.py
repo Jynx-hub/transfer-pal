@@ -42,13 +42,16 @@ def build_services(
 
     if settings.is_mock:
         messenger: MessagingAdapter = MockAdapter(guard, on_deliver=on_deliver)
-        browser: LuxorBrowser = MockLuxorBrowser()
-        ate: AteAdapter = FixtureAteAdapter(settings.ate_source_url)
-        schedules = build_schedule_adapters(browser, all_via_luxor=False)
     else:
         messenger = LinqAdapter(
             guard, settings.linq_api_base, settings.linq_api_key, settings.linq_from_number
         )
+
+    if settings.uses_sample_data:
+        browser: LuxorBrowser = MockLuxorBrowser()
+        ate: AteAdapter = FixtureAteAdapter(settings.ate_source_url)
+        schedules = build_schedule_adapters(browser, all_via_luxor=False)
+    else:
         browser = LuxorSandboxBrowser(settings.luxor_api_key)  # not wired yet: lookups fail honestly
         ate = LuxorAteAdapter(browser, settings.ate_source_url)
         schedules = build_schedule_adapters(browser, all_via_luxor=True)
@@ -56,7 +59,7 @@ def build_services(
     if settings.ate_cache_ttl_hours > 0:
         ate = CachedAteAdapter(ate, store, ttl_seconds=settings.ate_cache_ttl_hours * 3600)
 
-    plan_builder = TrackedPlanPage(LocalPlanPage(settings.public_base_url), mock=settings.is_mock)
+    plan_builder = TrackedPlanPage(LocalPlanPage(settings.public_base_url), mock=settings.uses_sample_data)
     parser = build_parser(settings)
     bot_kwargs = {
         "today": today,
