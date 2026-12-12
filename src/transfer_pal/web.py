@@ -26,8 +26,11 @@ SAMPLE_ASKS = [("040", "dallas"), ("070", None), ("060", None)]
 
 EXAMPLES = [
     "need a humanities credit for UT, fully online at Dallas College this spring, cheapest",
+    "gov and history, online, cheapest",
     "GOV 310L online",
     "does HIST 1301 at Lone Star count at UT?",
+    "I already took HIST 1301 at ACC",
+    "I live in Austin",
     "what's left?",
 ]
 

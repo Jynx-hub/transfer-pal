@@ -129,3 +129,17 @@ should not count as progress made during the week:
 - New `pricing.py`. Per-credit rates and district cities in `colleges.json` are SAMPLE DATA.
   Options keep `base_price_usd` so re-pricing never compounds; unpriced options stay unpriced.
 - Tests: `tests/test_residency.py` (+17).
+
+### Plan page polish (TASKS Day 4 polish item, done in mock mode)
+- Mobile layout: below 640px each plan row becomes a labeled card (checked in headless Chrome at
+  500px, its minimum width, and at 1200px).
+- UT core tracker: "N of 8 core areas covered · X of 10 core courses done or planned" plus a
+  progress bar (green = done, you said; blue = planned here) and a card per area with its state
+  ("covered: 1 done (you said)", "1/2: 1 planned", "missing").
+- "Copy link" button (clipboard API; shows the URL if copying fails).
+- Honest labels: every price says its residency tier and "sample rate"; self-reported areas carry
+  "It doesn't check transcripts"; an empty plan says what to text.
+- Only `http(s)` links are clickable; anything else (e.g. a scraped `javascript:` URL) becomes `#`
+  (review: hrefs were escaped but not scheme-checked).
+- The landing page lists the new texts (multi-ask, "I already took…", "I live in Austin").
+- Tests: `tests/test_plan_page.py` (+5).
