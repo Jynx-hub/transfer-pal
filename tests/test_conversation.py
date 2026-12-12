@@ -180,3 +180,36 @@ def test_picking_history_twice_keeps_one_row(svc):
         svc.bot.handle_inbound(STUDENT, STUDENT, text)
     plan = svc.store.get_plan("plan-1")
     assert [r.chosen.college_key for r in plan.requirements] == ["dallas"]
+
+
+def test_zero_or_big_number_reprompts_instead_of_help(svc):
+    # B4: "0" and "10" while a list is open used to get the generic help text.
+    svc.bot.handle_inbound(STUDENT, STUDENT, ASK)
+    for text in ("0", "10", " #0 "):
+        svc.bot.handle_inbound(STUDENT, STUDENT, text)
+        assert svc.messenger.messages_for(STUDENT)[-1] == "Reply 1-3"
+    svc.bot.handle_inbound(STUDENT, STUDENT, "2")
+    assert svc.messenger.messages_for(STUDENT)[-2].startswith("Locked in #2")
+
+
+def test_double_tapped_pick_builds_one_plan(svc):
+    # B3: two concurrent webhooks for "2" (threadpool) made two plans and two confirmations.
+    import threading
+    import time
+
+    svc.bot.handle_inbound(STUDENT, STUDENT, ASK)
+    publish = svc.plan_builder.publish
+
+    def slow_publish(plan):
+        time.sleep(0.05)  # a real Shelled call widens the race window
+        return publish(plan)
+
+    svc.plan_builder.publish = slow_publish
+    threads = [threading.Thread(target=svc.bot.handle_inbound, args=(STUDENT, STUDENT, "2")) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    msgs = svc.messenger.messages_for(STUDENT)
+    assert sum(m.startswith("Locked in") for m in msgs) == 1
+    assert svc.store.get_plan("plan-2") is None

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import re
 import secrets
+import threading
 from datetime import date, datetime, timezone
 from typing import Callable
 
@@ -11,7 +13,7 @@ from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
 from .catalog import colleges, core_areas, core_display, get_college
 from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
-from .parsing import CHOICE_RE, LlmParser
+from .parsing import LlmParser
 from .plan import PlanPageBuilder, coverage_summary
 from .ranking import sort_options, top_choices
 from .schedules import ScheduleAdapter
@@ -19,6 +21,8 @@ from .search import find_options
 from .store import StateStore
 
 log = logging.getLogger(__name__)
+
+PICK_RE = re.compile(r"^\s*#?\s*(\d{1,3})\s*[.)!]?\s*$")
 
 ACK = "Checking UT's transfer database and the live schedule..."
 HELP = (
@@ -85,11 +89,22 @@ class TransferPal:
         self.plan_builder = plan_builder
         self.today = today
         self.new_id = new_id
+        # Webhooks run in a threadpool; a double-tapped "2" must not build two plans.
+        self._chat_locks: dict[str, threading.Lock] = {}
+        self._chat_locks_guard = threading.Lock()
+
+    def _lock_for(self, chat_id: str) -> threading.Lock:
+        with self._chat_locks_guard:
+            return self._chat_locks.setdefault(chat_id, threading.Lock())
 
     # --- entry points ------------------------------------------------------------------------
 
     def handle_inbound(self, chat_id: str, sender: str, text: str) -> bool:
         """Process one inbound text. Returns False if the sandbox rules made us ignore it."""
+        with self._lock_for(chat_id):
+            return self._handle_inbound(chat_id, sender, text)
+
+    def _handle_inbound(self, chat_id: str, sender: str, text: str) -> bool:
         try:
             self.messenger.receive(chat_id, sender)
         except ContactLimitExceeded:
@@ -113,6 +128,10 @@ class TransferPal:
         plan = self.store.get_plan(plan_id)
         if plan is None:
             raise KeyError(plan_id)
+        with self._lock_for(plan.chat_id):
+            return self._apply_plan_event(self.store.get_plan(plan_id) or plan, event)
+
+    def _apply_plan_event(self, plan: Plan, event: PlanEvent) -> list[PlanChange]:
         changes = self.plan_builder.apply_event(plan, event)
         if not changes:
             return []
@@ -138,7 +157,8 @@ class TransferPal:
 
     def _parse(self, chat: ChatState, text: str) -> Intent:
         today = self.today()
-        if chat.stage == "awaiting_choice" and (m := CHOICE_RE.match(text.strip().lower())):
+        # Any bare number while a list is open is a pick, so "0" or "10" gets "Reply 1-3".
+        if chat.stage == "awaiting_choice" and (m := PICK_RE.match(text)):
             return Intent(kind="choose", choice=int(m.group(1)), term=chat.intent.term if chat.intent else "")
         return self.parser.parse(text, today)
 
