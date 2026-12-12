@@ -51,3 +51,16 @@ def test_double_pick_after_lock_in_is_explained(svc):
     svc.bot.handle_inbound(STUDENT, STUDENT, "2")
     assert "already picked" in svc.messenger.messages_for(STUDENT)[-1]
     assert len(svc.store.get_plan("plan-1").requirements) == 1
+
+
+def test_no_row_at_school_without_schedule_does_not_mention_seats(svc):
+    # Review B11: "...with open seats..." implied a schedule we don't have for NOVA.
+    svc.bot.handle_inbound(STUDENT, STUDENT, "need gov credit at nova")
+    reply = svc.messenger.messages_for(STUDENT)[-1]
+    assert "ATE has no row at Northern Virginia Community College" in reply
+    assert "open seats" not in reply and "won't guess" in reply
+
+
+def test_no_open_seats_at_live_college_keeps_seat_wording(svc):
+    svc.bot.handle_inbound(STUDENT, STUDENT, "need visual and performing arts online at dallas college")
+    assert "with open seats" in svc.messenger.messages_for(STUDENT)[-1]

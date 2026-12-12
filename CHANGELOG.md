@@ -88,3 +88,9 @@ should not count as progress made during the week:
   (an integer chat id is accepted), and over-long sender or chat ids. A list `from` no longer burns
   one of the 100 sandbox contact slots, and a dict `text` is no longer parsed as `"{'a': 1}"`.
 - Tests: +2 in `tests/test_dedupe.py`.
+
+### Honest "nothing found" wording for schools without a schedule (review B11)
+- "need gov credit at nova" now says "ATE has no row at Northern Virginia Community College that
+  covers UT core … in my data (sample data), so I won't guess" instead of "…with open seats…",
+  which implied a schedule we don't have. Live colleges keep the seat wording.
+- Tests: +2 in `tests/test_picks.py`.

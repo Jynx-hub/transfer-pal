@@ -200,9 +200,20 @@ class TransferPal:
         where = intent.college_name or "the 4 demo colleges"
         modality = MODALITY_LABELS[intent.modality]
         if not shown:
+            college = get_college(intent.college)
+            if college and not college.live_schedule:
+                # No schedule to check, so "open seats" would imply data we don't have.
+                first = (
+                    f"ATE has no row at {college.name} that covers UT {target_label(intent)} in my data "
+                    f"(sample data), so I won't guess. Source: {self.ate.source_url}"
+                )
+            else:
+                first = (
+                    f"ATE says nothing at {where} covers UT {target_label(intent)} with open seats for "
+                    f"{intent.term} ({modality}) in my data (sample data). Source: {self.ate.source_url}"
+                )
             lines = [
-                f"ATE says nothing at {where} covers UT {target_label(intent)} with open seats for "
-                f"{intent.term} ({modality}) in my data (sample data). Source: {self.ate.source_url}",
+                first,
                 *result.errors,
                 "Try another format or term?",
             ]
