@@ -1,7 +1,7 @@
 # Changelog
 
-Every shipped change, dated, newest first. Judges: progress is measured from the declared starting
-point below.
+Every shipped change, dated. Within a day, entries are in shipping order (each is one commit; see
+`git log`). Judges: progress is measured from the declared starting point below.
 
 ## Starting point (declared prior work)
 
@@ -181,3 +181,9 @@ should not count as progress made during the week:
 - README sponsor table, env table and TASKS Day 2/4 rewritten to match. `TODO(real)` markers: 18 → 11.
 - Tests: rewritten Luxor/tracker tests plus a guard that fails if the guessed endpoints return
   (net +2).
+
+### Docs and v0.2.0
+- Version 0.2.0 (still mock mode / sample data). README updated (things you can text, env vars,
+  sponsor table, storage), TASKS.md items finished today checked off (sign-in/key items left
+  unchecked), `docs/REVIEW.md` gains a "Fixed since review" section.
+- Totals since the starting point: 18 commits of features/fixes, tests 72 → 218.

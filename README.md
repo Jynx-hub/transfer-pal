@@ -29,10 +29,12 @@ pal  > Your plan (shareable, no login): http://localhost:8000/plan/<id>
 make test    # creates .venv with uv (Python 3.11), installs, runs pytest
 make demo    # scripted 3-text conversation in mock mode, prints the transcript, exits
 make chat    # interactive local chat simulator (python -m transfer_pal.cli)
-make run     # uvicorn on :8000 (PORT=xxxx to change); Ctrl-C to stop
+make run     # uvicorn on :8000 (PORT=xxxx to change); Ctrl-C to stop. Open / for the landing page
 ```
 
-The default mode is mock. It runs offline with no keys.
+The default mode is mock. It runs offline with no keys. Servers keep state in `data/transfer-pal.db`
+(git-ignored), so plan links survive restarts. Deploy recipe (not deployed): [`DEPLOY.md`](DEPLOY.md).
+What changed and when: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Architecture
 
@@ -75,9 +77,16 @@ iMessage ──Linq──> POST /webhooks/linq ─┐            python -m trans
 ### Things you can text
 
 - **Find:** "need a humanities credit for UT, fully online at Dallas College this spring, cheapest".
-  The college is optional; without one it searches all 4 demo colleges. "GOV 310L in person at ACC" also works.
-- **Pick:** "1", "2" or "3".
+  The college is optional; without one it searches all 4 demo colleges. "GOV 310L online" also works.
+  Typos are fine ("humanites", "histroy", "govt", "dalas college").
+- **Several at once:** "gov and history, online, cheapest" gives the cheapest per area. Reply "all" to add
+  them all, or a number to see more choices for that one.
+- **Pick:** "1", "2", "two", "the second one", "option 3".
 - **Counts at UT?** "does HIST 1301 at Lone Star count at UT?" works for any school in the ATE data.
+- **Already done:** "I already took gov", "took one history class", "I already took HIST 1301 at ACC"
+  (checked in ATE). Counted in the tracker as self-reported.
+- **Residency:** "out of district", "out of state" or "I live in Austin" re-prices (sample rates). The bot
+  asks once.
 - **Status:** "what's left?"
 
 ### Linq sandbox rules (enforced in code and tests)

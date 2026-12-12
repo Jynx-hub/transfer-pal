@@ -9,6 +9,39 @@ text: typos, "two", "the 2nd one", double taps, and a lot of "does X count?".
 
 ---
 
+## Fixed since review (build session, 2026-12-12)
+
+Built on `db25db9`. One commit per item; tests 72 → 218. `make test` and `make demo` passed after
+every commit. Full detail: [`CHANGELOG.md`](../CHANGELOG.md). Everything is still mock or sample;
+no real Linq, Luxor or Shelled call has been made.
+
+| Review item | Status | Commit |
+|---|---|---|
+| G1 `/` was a JSON 404; dead plan links showed raw JSON | Landing page, `/healthz`, `/plan/sample`, HTML 404 (deploy itself still blocked on Steven) | `5bcf57b`, deploy recipe `28d3f04` |
+| G4 typos fell back to HELP; HELP didn't list areas | Fuzzy core-area and college matching with false-positive guards; HELP lists areas | `c0cc5a3` |
+| G5 "two", "the second one"; open list unexplained; double pick confusing | Pick phrases; "Reply 1-3 to pick…" hint; "You already picked…" | `d649103` |
+| B6 replayed webhook re-ran | Deduped on message id (both stores, survives restart) | `0659aaf` |
+| B7 plan links died on restart | SQLite default for servers (`data/`, git-ignored); HTML 404 | `e410642`, `5bcf57b` |
+| B8 list `from` / dict `text` accepted | Non-string fields ignored; no contact slot used | `86d8fbb` |
+| B9 no text length cap | `MAX_TEXT_CHARS` (1000) with a friendly reply; never parsed | `390fe9c` |
+| B10 links ignored `PORT` | Links follow `PORT` unless `PUBLIC_BASE_URL` is set | `19eef92` |
+| B11 "open seats" wording for NOVA | "ATE has no row at … so I won't guess" | `fee47a7` |
+| Low: `href` not scheme-checked | Only `http(s)` links are clickable on plan pages | `d1d58a0` |
+| Low: `/docs` public | Hidden outside mock mode | `5bcf57b` |
+| Low: README "GOV 310L in person at ACC" | README now says "GOV 310L online" | this docs commit |
+| G3 power-ups misread | Guessed Luxor/Shelled endpoints removed; honest adapters; `docs/POWERUP_PROOF_PLAN.md` | `9e9b225` |
+
+Also shipped (TASKS Day 4-6, mock mode): multi-requirement asks `1359900`, "I already took X"
+`d526782`, residency pricing `b33bc15`, plan page polish `d1d58a0`, per-contact rate limit `6bf49d8`,
+structured logs with no bodies or numbers `b176085`, ATE cache with TTL `f006bd8`.
+
+Still open: G2 (real Linq round trip and real users), a deployed public URL, real Luxor/Shelled proof,
+and the low items not listed above (`contains_link` gaps, past terms not rejected, uppercase hex
+signatures). New finding: the event site lists the power-ups as Shelled AI and Nebius, with Luxor as a
+sponsor. Steven should confirm in the event app (see `docs/POWERUP_PROOF_PLAN.md`).
+
+---
+
 ## 0. Prior work to declare (starting point for the 40-point criterion)
 
 Judges score "How far did you move?" from the declared starting point. **Everything below already exists
