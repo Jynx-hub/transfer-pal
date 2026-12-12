@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Modality = Literal["online", "in_person", "hybrid", "any"]
-IntentKind = Literal["find", "counts", "choose", "confirm", "status", "help"]
+IntentKind = Literal["find", "counts", "choose", "confirm", "took", "status", "help"]
 
 MODALITY_LABELS = {"online": "online", "in_person": "in person", "hybrid": "hybrid", "any": "any format"}
 
@@ -26,6 +26,7 @@ class Intent(BaseModel):
     modality: Modality = "any"
     sort_by: Literal["price"] = "price"
     choice: int | None = None
+    took_count: int | None = None  # "I took one history class" -> 1 (else the whole area)
 
 
 class Equivalency(BaseModel):
@@ -99,6 +100,9 @@ class Plan(BaseModel):
     revision: int = 1
     requirements: list[Requirement] = Field(default_factory=list)
     history: list[str] = Field(default_factory=list)
+    # What the student told us they already have. Self-reported, never verified.
+    completed_courses: list[str] = Field(default_factory=list)  # UT courses, e.g. "GOV 310L"
+    completed_areas: dict[str, int] = Field(default_factory=dict)  # core area -> courses done
 
 
 class PlanEvent(BaseModel):

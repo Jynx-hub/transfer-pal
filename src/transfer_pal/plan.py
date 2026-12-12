@@ -15,7 +15,7 @@ from typing import Protocol
 
 import httpx
 
-from .catalog import core_areas
+from .catalog import core_areas, ut_course_core
 from .models import MODALITY_LABELS, Option, Plan, PlanChange, PlanEvent
 from .ranking import sort_options
 
@@ -41,32 +41,50 @@ class PlanPageBuilder(Protocol):
 class AreaStatus:
     code: str
     label: str
-    planned: int
+    planned: int  # distinct UT courses picked in this plan
     required: int
+    done: int = 0  # courses the student told us they already have (self-reported)
+
+    @property
+    def total(self) -> int:
+        return min(self.required, self.planned + self.done)
 
     @property
     def state(self) -> str:
-        if self.planned >= self.required:
+        if self.total >= self.required:
             return "covered"
-        return "partial" if self.planned else "missing"
+        return "partial" if self.total else "missing"
 
     @property
     def display(self) -> str:
         base = f"{self.label} ({self.code})"
-        return f"{base} {self.planned}/{self.required}" if self.state == "partial" else base
+        return f"{base} {self.total}/{self.required}" if self.state == "partial" else base
 
 
 def coverage(plan: Plan) -> list[AreaStatus]:
     # Count distinct UT courses: taking GOV 310L twice doesn't fill the 2-course 070 area.
-    ut_courses: dict[str, set[str]] = {}
+    planned: dict[str, set[str]] = {}
     for req in plan.requirements:
         if req.chosen:
             for code in req.chosen.ut_core:
-                ut_courses.setdefault(code, set()).add(req.chosen.ut_course)
-    return [
-        AreaStatus(a.code, a.label, len(ut_courses.get(a.code, ())), a.required_courses)
-        for a in core_areas().values()
-    ]
+                planned.setdefault(code, set()).add(req.chosen.ut_course)
+    done: dict[str, set[str]] = {}
+    for course in plan.completed_courses:
+        for code in ut_course_core(course):
+            done.setdefault(code, set()).add(course)
+    out = []
+    for a in core_areas().values():
+        done_courses = done.get(a.code, set())
+        out.append(
+            AreaStatus(
+                a.code,
+                a.label,
+                len(planned.get(a.code, set()) - done_courses),
+                a.required_courses,
+                len(done_courses) + plan.completed_areas.get(a.code, 0),
+            )
+        )
+    return out
 
 
 def coverage_summary(plan: Plan) -> tuple[list[str], list[str]]:

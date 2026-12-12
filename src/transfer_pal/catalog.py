@@ -120,3 +120,18 @@ def ut_course_prefixes() -> set[str]:
             if row.get("ut_course"):
                 prefixes.add(row["ut_course"].split()[0])
     return prefixes
+
+
+@lru_cache(maxsize=1)
+def _ut_course_core_map() -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for path in DATA_DIR.joinpath("ate").glob("*.json"):
+        for row in json.loads(path.read_text())["equivalencies"]:
+            if row.get("ut_course") and row.get("ut_core"):
+                out.setdefault(row["ut_course"], row["ut_core"])
+    return out
+
+
+def ut_course_core(ut_course: str) -> list[str]:
+    """UT core areas a UT course counts toward, from the ATE data (SAMPLE DATA in mock mode)."""
+    return list(_ut_course_core_map().get(ut_course, []))

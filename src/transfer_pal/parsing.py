@@ -123,6 +123,10 @@ COLLEGE_COURSE_RE = re.compile(r"\b([A-Z]{2,5})\s?(\d{1,4}[A-Z]?)\b")
 UNKNOWN_COLLEGE_RE = re.compile(
     r"\bat\s+([a-z][a-z .'&-]*?\s(?:community college|college|university))\b"
 )
+TOOK_RE = re.compile(r"\b(already|took|taken|done with|finished|completed|passed|got credit for|have credit for)\b")
+HAVE_RE = re.compile(r"^\s*(?:i|i've|ive)\s+(?:have|got)\b(?!\s+to\b)")
+NEED_RE = re.compile(r"\b(need|needs|looking|find|search|left|missing|want|cheapest|count|counts)\b")
+ONE_RE = re.compile(r"\b(one|1|a single|first|half)\b")
 STATUS_RE = re.compile(r"\b(status|what'?s left|what is left|still missing|my plan)\b")
 
 
@@ -226,6 +230,10 @@ class RuleBasedParser:
             if course:
                 return Intent(kind="counts", course=course, **base)
 
+        if (TOOK_RE.search(lower) or HAVE_RE.match(lower)) and not NEED_RE.search(lower):
+            if took := self._took(lower, upper, ut_course, base):
+                return took
+
         area = None if ut_course else detect_core_area(lower)
         extra = [] if ut_course else [a for a in detect_core_areas(lower) if a != area]
         if ut_course or area:
@@ -234,11 +242,23 @@ class RuleBasedParser:
             return Intent(kind="status", term=term)
         return Intent(kind="help", term=term)
 
+    def _took(self, lower: str, upper: str, ut_course: str | None, base: dict) -> Intent | None:
+        """ "I already took HIST 1301 at ACC" / "took GOV 310L" / "I have my history done"."""
+        if not ut_course and base["college"] and (course := self._college_course(upper, exclude=None)):
+            return Intent(kind="took", course=course, **base)
+        if ut_course:
+            return Intent(kind="took", ut_course=ut_course, **base)
+        areas = detect_core_areas(lower) or ([a] if (a := _fuzzy_core_area(lower)) else [])
+        if not areas:
+            return None
+        count = 1 if len(areas) == 1 and ONE_RE.search(lower) else None
+        return Intent(kind="took", ut_core_area=areas[0], extra_areas=areas[1:], took_count=count, **base)
+
     @staticmethod
     def _college_course(upper: str, exclude: str | None) -> str | None:
         for m in COLLEGE_COURSE_RE.finditer(upper):
             code = f"{m.group(1)} {m.group(2)}"
-            if code != exclude and m.group(1) not in {"UT", "AT", "FALL", "IN"}:
+            if code != exclude and m.group(1) not in {"UT", "AT", "FALL", "IN", "I", "MY"}:
                 return code
         return None
 

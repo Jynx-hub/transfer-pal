@@ -106,3 +106,13 @@ should not count as progress made during the week:
   "art history" stays one area). A specific UT course still wins over area keywords.
 - Plan-building code is shared between single picks and bundles (`_plan_for`, `_save_requirements`).
 - Tests: `tests/test_multi.py` (+21).
+
+### "I already took X / I have Y" in the core tracker (TASKS Day 5)
+- "I already took gov", "took one history class", "i have humanities done", "I took GOV 310L" and
+  "I already took HIST 1301 at ACC" (looked up in ATE, counted only if ATE says it's equivalent)
+  mark core areas as done. "I have to take…" and "still need…" stay searches.
+- Plans gain `completed_courses` (UT courses) and `completed_areas` (area → courses done). Coverage
+  counts them with planned picks, without double-counting the same UT course.
+- Every reply says it's self-reported: "marked as done (you told me; I don't check transcripts)".
+  An open 1-3 list stays open.
+- Tests: `tests/test_took.py` (+17).

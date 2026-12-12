@@ -9,7 +9,7 @@ from datetime import date, datetime, timezone
 from typing import Callable
 
 from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
-from .catalog import colleges, core_areas, core_display, get_college
+from .catalog import colleges, core_areas, core_display, get_college, ut_course_core
 from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
 from .parsing import LlmParser, is_confirm, parse_choice
@@ -127,6 +127,7 @@ class TransferPal:
             "counts": self._counts,
             "choose": self._choose,
             "confirm": self._confirm,
+            "took": self._took,
             "status": self._status,
         }.get(intent.kind, self._help)
         handler(chat, intent)
@@ -415,6 +416,67 @@ class TransferPal:
             ),
         )
         self._send(chat, f"Your plan (shareable, no login): {url}")
+
+    # --- "I already took X" -------------------------------------------------------------------
+
+    def _took(self, chat: ChatState, intent: Intent) -> None:
+        """Record what the student says they already have, so the core tracker counts it."""
+        ut_course = intent.ut_course
+        source = ut_course or ""
+        if intent.course:
+            college = get_college(intent.college)
+            try:
+                row = find_course(self.ate.lookup(college.key), intent.course) if college else None
+            except (UnknownInstitution, AteUnavailable):
+                self._send(chat, f"I couldn't reach ATE for {college.name} just now, so I won't guess. Try again soon.")
+                return
+            if row is None or row.status != "equivalent" or not row.ut_course:
+                where = college.name if college else "that college"
+                self._send(
+                    chat,
+                    f"ATE doesn't show {intent.course} at {where} as a UT equivalent in my data (sample data), "
+                    f"so I didn't count it. Source: {self.ate.source_url}",
+                )
+                return
+            ut_course = row.ut_course
+            source = f"{row.course} at {college.name} (= UT {row.ut_course})"
+
+        plan = self._plan_for(chat, intent)
+        marked: list[str] = []
+        if ut_course:
+            if ut_course not in plan.completed_courses:
+                plan.completed_courses.append(ut_course)
+            areas = ut_course_core(ut_course)
+            covers = f", which counts toward {', '.join(core_display(a) for a in areas)}" if areas else ""
+            marked.append(f"{source or 'UT ' + ut_course}{covers}")
+        else:
+            for code in [intent.ut_core_area or "", *intent.extra_areas]:
+                area = core_areas().get(code)
+                if area is None:
+                    continue
+                n = min(area.required_courses, intent.took_count or area.required_courses)
+                plan.completed_areas[code] = max(plan.completed_areas.get(code, 0), n)
+                part = f" ({n} of {area.required_courses} courses)" if n < area.required_courses else ""
+                marked.append(f"{area.display}{part}")
+        if not marked:
+            self._help(chat, intent)
+            return
+        plan.history.append(f"Student said they already have: {'; '.join(marked)}")
+        url = self.plan_builder.publish(plan)
+        self.store.save_plan(plan)
+        chat.plan_id = plan.id
+        covered, missing = coverage_summary(plan)
+        self._send(
+            chat,
+            "\n".join(
+                [
+                    f"Got it, marked as done (you told me; I don't check transcripts): {'; '.join(marked)}.",
+                    f"Covered: {', '.join(covered) or 'nothing yet'}.",
+                    f"Still missing: {', '.join(missing) or 'nothing, core is covered'}.",
+                ]
+            ),
+        )
+        self._send(chat, f"Plan: {url}")
 
     # --- plan helpers ------------------------------------------------------------------------
 
