@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from .ate import FixtureAteAdapter
 from .catalog import core_display, live_colleges
 from .config import Settings
+from . import ui
 from .models import Intent, Plan, Requirement
 from .ranking import sort_options
 from .schedules import FixtureScheduleAdapter
@@ -33,18 +34,6 @@ EXAMPLES = [
     "I live in Austin",
     "what's left?",
 ]
-
-STYLE = """
-body{font:16px/1.55 -apple-system,system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#1d1d1f}
-h1{font-size:1.9rem;margin:.2rem 0} h2{font-size:1.15rem;margin-top:2rem}
-.lede{font-size:1.15rem;color:#333} .muted{color:#666;font-size:.92rem}
-.sample{background:#fff8e1;border:1px solid #f0d58c;padding:.6rem .8rem;border-radius:8px}
-.cta{background:#f2f7ff;border:1px solid #c9dcff;padding:.8rem 1rem;border-radius:8px}
-.chat{background:#f6f6f7;border-radius:10px;padding:.8rem 1rem;font-size:.95rem}
-.you{color:#0a58ca} .pal{color:#1d1d1f} code{background:#f0f0f0;padding:.05rem .3rem;border-radius:4px}
-a{color:#0a58ca}
-"""
-
 
 def build_sample_plan() -> Plan:
     """A demo plan from the fixtures, independent of the running mode and of any user's data."""
@@ -69,68 +58,156 @@ def build_sample_plan() -> Plan:
     return plan
 
 
-def _page(title: str, body: str) -> str:
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)}</title><style>{STYLE}</style></head><body>
-{body}
-</body></html>"""
+
+
+PREFILL = EXAMPLES[0]
+
+LANDING_CSS = """
+.hero{display:grid;gap:40px;align-items:center;padding:24px 0 56px}
+.hero h1{font-size:clamp(2.1rem,6vw,3.4rem);margin:16px 0 14px;max-width:14ch}
+.lede{font-size:1.15rem;color:var(--muted);max-width:34ch}
+.cta{margin-top:28px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.cta .btn-primary{font-size:1.1rem;padding:14px 28px;border-radius:16px}
+.num{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
+.copyrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#copystatus{min-height:1.4em}
+.phone{max-width:360px;width:100%;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:36px;
+box-shadow:var(--shadow);padding:18px 14px 22px}
+.phone-head{text-align:center;font-size:.8rem;color:var(--muted);padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.phone-head strong{display:block;color:var(--ink);font-size:.95rem}
+.msgs{display:flex;flex-direction:column;gap:6px;font-size:.92rem;line-height:1.4}
+.b{max-width:80%;padding:8px 13px;border-radius:18px}
+.b.me{align-self:flex-end;background:#0a84ff;color:#fff;border-bottom-right-radius:6px}
+.b.pal{align-self:flex-start;background:var(--grey-bubble);color:var(--ink);border-bottom-left-radius:6px}
+.b.pal a{color:var(--accent-ink);font-weight:600}
+.b ol{margin:4px 0 0;padding-left:18px}
+.section{padding:48px 0}
+.section h2{margin-bottom:22px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:16px;counter-reset:step}
+.steps li{counter-increment:step}
+.steps .card{height:100%}
+.steps h3{font-size:1.1rem;margin:12px 0 6px}
+.steps .n{display:inline-flex;width:36px;height:36px;border-radius:12px;background:var(--accent-soft);color:var(--accent-ink);
+align-items:center;justify-content:center;font-weight:700}
+.chips{list-style:none;margin:0 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:.95rem}
+.notes{margin:14px 0 18px;padding-left:20px;color:var(--muted)}
+.notes li{margin:4px 0}
+@media (min-width:860px){.hero{grid-template-columns:1.1fr .9fr;padding:48px 0 72px}.steps{grid-template-columns:repeat(3,1fr)}}
+"""
+
+LANDING_JS = """
+(function () {
+  var a = document.getElementById('textit');
+  if (a && /android/i.test(navigator.userAgent)) { a.href = a.href.replace('&body=', '?body='); }
+  var c = document.getElementById('copytext'), s = document.getElementById('copystatus');
+  if (!c) { return; }
+  c.addEventListener('click', function () {
+    var t = c.getAttribute('data-text');
+    function done(ok) { s.textContent = ok ? 'Copied. Paste it into a text from your phone.' : "Copy didn't work. Text this: " + t; }
+    if (navigator.clipboard) { navigator.clipboard.writeText(t).then(function () { done(true); }, function () { done(false); }); }
+    else { done(false); }
+  });
+})();
+"""
+
+STEPS = [
+    ("Text what you need", "A UT core area or course, plus \u201conline\u201d or a college if you care."),
+    ("Get 3 cheapest options", "It checks transfer data and class schedules, then texts back the 3 cheapest."),
+    ("Reply 1, 2 or 3", "Pick one and you get a link to your plan, with your UT core tracked."),
+]
+
+
+def _cta(settings: Settings) -> str:
+    e = html.escape
+    if settings.linq_from_number and not settings.is_mock:
+        number = settings.linq_from_number
+        return f"""<div class="cta">
+<a id="textit" class="btn btn-primary" href="{e(ui.sms_href(number, PREFILL))}">Text it now</a>
+<p class="num">{e(ui.format_us_number(number))}</p>
+<div class="copyrow"><button id="copytext" class="btn btn-ghost" type="button" data-text="{e(PREFILL)}">Copy the text</button>
+<span class="muted small">On a computer? Text it from your phone.</span></div>
+<p id="copystatus" class="muted small" role="status"></p>
+</div>"""
+    return """<div class="cta">
+<span class="btn btn-primary" aria-disabled="true" role="link">Number not live yet</span>
+<p class="muted small">The texting number isn't live yet on this server. You can still look at the sample plan.</p>
+</div>"""
+
+
+def _conversation() -> str:
+    e = html.escape
+    return f"""<div class="phone" aria-label="Example text conversation">
+<div class="phone-head"><strong>Transfer Pal</strong>iMessage</div>
+<div class="msgs">
+<div class="b me">{e(PREFILL)}</div>
+<div class="b pal">Checking UT's transfer data and the live schedule...</div>
+<div class="b pal">These count for UT Humanities (040), sample data:<ol>
+<li>ENGL 2322 &middot; $237</li><li>ENGL 2327 &middot; $251</li><li>ENGL 2332 &middot; $262</li></ol>Reply 1-3</div>
+<div class="b me">2</div>
+<div class="b pal">Locked in #2: ENGL 2327 at Dallas College. Your plan: <a href="/plan/{SAMPLE_PLAN_ID}">sample plan</a></div>
+</div></div>"""
 
 
 def render_landing(settings: Settings) -> str:
     e = html.escape
-    if settings.linq_from_number and not settings.is_mock:
-        cta = (
-            f"<p class='cta'><strong>Text {e(settings.linq_from_number)}</strong> from iMessage. "
-            "You text first; my first reply never has a link.</p>"
-        )
-    else:
-        cta = (
-            "<p class='cta'><strong>The iMessage number isn't live yet.</strong> The Linq sandbox isn't "
-            "connected, so this server is running in mock mode. You can read the sample plan below, or run "
-            "the chat locally with <code>make chat</code>.</p>"
-        )
-    examples = "".join(f"<li><code>{e(x)}</code></li>" for x in EXAMPLES)
-    return _page(
-        "Transfer Pal",
-        f"""<h1>Transfer Pal</h1>
-<p class="lede">Text it the UT credit you need, and it finds the cheapest class anywhere that actually transfers.</p>
-<p>For UT Austin students taking a core class somewhere else: summer at home, or online. Tell it what you
-need, it checks UT's transfer equivalency data (ATE) and the college schedules, and texts back the 3
-cheapest open sections. Reply 1, 2 or 3 and you get a shareable plan that tracks your UT core.</p>
-{cta}
-<p class="sample"><strong>Sample data.</strong> Every equivalency, section, seat count and price in this
-build is made up for the demo. None of it is a real UT Austin transfer equivalency. Always confirm in ATE
-before you enroll.</p>
-<h2>How it goes</h2>
-<div class="chat">
-<div class="you">you &gt; need a humanities credit for UT, fully online at Dallas College this spring, cheapest</div>
-<div class="pal">pal &gt; Checking UT's transfer database and the live schedule...</div>
-<div class="pal">pal &gt; ATE says these count for UT core Humanities (040) (sample data). 1) ENGL 2322 … $237 · 2) ENGL 2327 … $251 · 3) ENGL 2332 … $262. Reply 1-3</div>
-<div class="you">you &gt; 2</div>
-<div class="pal">pal &gt; Locked in #2: ENGL 2327 … Covers: Humanities (040). Still missing: …</div>
-<div class="pal">pal &gt; Your plan (shareable, no login): <a href="/plan/{SAMPLE_PLAN_ID}">sample plan</a></div>
-</div>
-<p>If a section fills up later, your plan re-solves to the next cheapest option and you get a "Heads up" text.</p>
-<h2>Things you can text</h2>
-<ul>{examples}</ul>
-<p><a href="/plan/{SAMPLE_PLAN_ID}">See a sample plan →</a></p>
-<h2>Privacy</h2>
-<p class="muted">Your phone number is used only to reply to you and keep your conversation going. Plan pages
-show classes, never your name or number, and are viewable by anyone who has the link (each link has a long
-random id). Server logs record counts and event types, never your message text or your number. No
-accounts, no ads, no selling data. Transfer Pal is a student hackathon project
-(Merry Shipmas 2026) and is not affiliated with UT Austin.</p>
-<p class="muted">Mode: {e(settings.mode)}.</p>""",
+    steps = "".join(
+        f'<li><div class="card"><span class="n">{i}</span><h3>{e(title)}</h3><p class="muted">{e(text)}</p></div></li>'
+        for i, (title, text) in enumerate(STEPS, 1)
+    )
+    chips = "".join(f"<li>{e(x)}</li>" for x in EXAMPLES)
+    body = f"""<div class="wrap">{ui.topbar()}
+<main>
+<section class="hero">
+<div><span class="pill">Merry Shipmas</span>
+<h1>Text one number, get your transfer plan</h1>
+<p class="lede">UT Austin core classes you can take cheaper somewhere else, that actually transfer.</p>
+{_cta(settings)}</div>
+{_conversation()}
+</section>
+<section class="section" aria-labelledby="how"><h2 id="how">How it works</h2><ol class="steps">{steps}</ol></section>
+<section class="section" aria-labelledby="try"><h2 id="try">Things you can text</h2>
+<ul class="chips">{chips}</ul>
+<p class="sample"><strong>Sample data.</strong> This demo uses sample data, not real UT equivalencies. Prices, seats
+and sections are made up. Always confirm in ATE before you enroll.</p>
+<ul class="notes small">
+<li>Your number is used only to reply to you. Plan pages never show your name or number.</li>
+<li>Logs record counts only, never your message text.</li>
+<li>A student hackathon project, not affiliated with UT Austin.</li>
+</ul>
+<a class="btn btn-ghost" href="/plan/{SAMPLE_PLAN_ID}">See a sample plan</a>
+</section>
+</main>
+{ui.footer()}</div>"""
+    return ui.page(
+        "Transfer Pal: text one number, get your transfer plan",
+        body,
+        description="Text Transfer Pal the UT Austin core class you need. It finds the 3 cheapest classes elsewhere that transfer.",
+        css=LANDING_CSS,
+        script=LANDING_JS,
+        og=True,
     )
 
 
-def render_not_found() -> str:
-    return _page(
-        "Plan not found · Transfer Pal",
-        """<h1>That plan isn't here</h1>
-<p>The link may be mistyped, or the plan was made on an older test server that has since been reset.</p>
-<p>Text Transfer Pal the UT credit you need to build a new one, or <a href="/plan/sample">see a sample plan</a>.</p>
-<p><a href="/">Transfer Pal home</a></p>""",
-    )
+NOT_FOUND_CSS = """
+.nf{padding:40px 0;text-align:center}
+.nf h1{font-size:clamp(1.8rem,5vw,2.4rem);margin:18px 0 12px}
+.nf p{margin:0 auto 10px;max-width:36ch}
+.nf .actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:24px}
+"""
+
+
+def render_not_found(title: str = "That plan isn't here", lead: str = "") -> str:
+    lead = lead or "The link may be mistyped, or it was cut off when it was copied."
+    e = html.escape
+    body = f"""<div class="wrap narrow">{ui.topbar()}
+<main class="nf card">
+<span class="pill">404</span>
+<h1>{e(title, quote=False)}</h1>
+<p class="muted">{e(lead, quote=False)}</p>
+<p class="muted">Text Transfer Pal the UT credit you need to build a new one.</p>
+<div class="actions"><a class="btn btn-primary" href="/plan/{SAMPLE_PLAN_ID}">See a sample plan</a>
+<a class="btn btn-ghost" href="/">Transfer Pal home</a></div>
+</main>
+{ui.footer()}</div>"""
+    return ui.page(f"{title} · Transfer Pal", body, css=NOT_FOUND_CSS, noindex=True)

@@ -55,7 +55,7 @@ def test_all_adds_every_row_to_one_plan(svc):
     svc.bot.handle_inbound(STUDENT, STUDENT, "all")
     confirm, link = svc.messenger.messages_for(STUDENT)[-2:]
     assert confirm.startswith("Added 2 to your plan: GOVT 2305") and "Still missing:" in confirm
-    assert link.endswith("/plan/plan-1")
+    assert "/plan/t1." in link
     plan = svc.store.get_plan("plan-1")
     assert [r.code for r in plan.requirements] == ["070", "060"]
     assert all(r.alternatives for r in plan.requirements)  # re-solve still has fallbacks

@@ -329,7 +329,11 @@ class TransferPal:
             self._expand_bundle_row(chat, intent.choice or 0)
             return
         if chat.stage != "awaiting_choice" or not chat.shown or not chat.intent:
-            self._send(chat, "Tell me which UT credit you need first, then pick from my list.")
+            self._send(
+                chat,
+                "I don't have a list open for you yet. Text me the UT credit you need first, like "
+                "\"humanities online, cheapest\", and I'll send 3 options to pick from.",
+            )
             return
         n = intent.choice or 0
         if not 1 <= n <= len(chat.shown):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from transfer_pal.models import Option, Plan, PlanEvent, Requirement
 from transfer_pal.plan import LocalPlanPage, TrackedPlanPage, coverage_summary, resolve
+from transfer_pal.ui import FOOTER
 
 
 def opt(college, course, crn, price, core=("040",), seats=5):
@@ -78,7 +79,9 @@ def test_tracked_page_renders_and_escapes():
     page = TrackedPlanPage(LocalPlanPage("http://localhost:8000"))
     plan = make_plan()
     plan.history.append("<script>alert(1)</script>")
-    assert page.publish(plan) == "http://localhost:8000/plan/p1"
+    url = page.publish(plan)
+    assert url.startswith("http://localhost:8000/plan/t1.")
+    assert page.decode(url.rsplit("/", 1)[1]).requirements[0].chosen == plan.requirements[0].chosen
     html = page.render_html(plan)
     assert "<script>alert" not in html and "&lt;script&gt;" in html
     assert "SAMPLE DATA" in html and "Mock mode" in html
@@ -101,5 +104,6 @@ def test_plan_page_never_claims_a_sponsor_ran():
     plan = make_plan()
     for mock in (True, False):
         html = TrackedPlanPage(LocalPlanPage("http://x"), mock=mock).render_html(plan)
-        assert "Shelled" not in html and "Luxor" not in html
+        html = html.replace(FOOTER, "")  # the credits footer names the sponsors; nothing else may
+        assert FOOTER and "Shelled" not in html and "Luxor" not in html
         assert "Transfer Pal&#x27;s server" in html

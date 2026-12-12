@@ -38,7 +38,7 @@ def test_full_conversation(svc):
     assert "Covers: Humanities (040)" in confirm
     assert "Still missing:" in confirm and "U.S. History (060)" in confirm
     assert not contains_link(confirm)  # the plan link comes in the follow-up
-    assert follow_up == "Your plan (shareable, no login): http://localhost:8000/plan/plan-1"
+    assert follow_up.startswith("Your plan (shareable, no login): http://localhost:8000/plan/t1.")
 
     plan = svc.store.get_plan("plan-1")
     assert plan.requirements[0].chosen.crn == "21002"
@@ -47,7 +47,7 @@ def test_full_conversation(svc):
     changes = bot.handle_plan_event("plan-1", PlanEvent(type="section_filled", college_key="dallas", crn="21002"))
     assert len(changes) == 1
     heads_up = out.messages_for(STUDENT)[-1]
-    assert heads_up.startswith("Heads up: ENGL 2327") and "/plan/plan-1" in heads_up
+    assert heads_up.startswith("Heads up: ENGL 2327") and "/plan/t1." in heads_up
     assert svc.store.get_plan("plan-1").revision == 2
     assert svc.plan_builder.published == [("plan-1", 1), ("plan-1", 2)]
 
@@ -119,15 +119,19 @@ def test_webhook_to_plan_page_over_http():
     assert client.post("/webhooks/linq", json=_webhook(ASK)).json() == {"ok": True}
     assert client.post("/webhooks/linq", json=_webhook("2")).json() == {"ok": True}
     texts = [m["text"] for m in client.get("/dev/outbox").json()]
-    assert texts[0] == ACK and texts[-1].endswith("/plan/plan-1")
+    assert texts[0] == ACK and "/plan/t1." in texts[-1]
 
-    page = client.get("/plan/plan-1")
+    link = texts[-1].split("http://localhost:8000", 1)[1]
+    page = client.get(link)
     assert page.status_code == 200 and "ENGL 2327" in page.text and "SAMPLE DATA" in page.text
+    assert client.get("/plan/plan-1").status_code == 200  # legacy store ids still open
     assert client.get("/plan/nope").status_code == 404
 
     r = client.post("/dev/plans/plan-1/events", json={"type": "section_filled", "college_key": "dallas", "crn": "21002"})
     assert r.status_code == 200 and len(r.json()["changes"]) == 1
     assert "ENGL 2322" in client.get("/plan/plan-1").text
+    new_link = client.get("/dev/outbox").json()[-1]["text"].split("http://localhost:8000", 1)[1]
+    assert new_link != link and "ENGL 2322" in client.get(new_link).text
 
     assert client.post("/webhooks/linq", json={"event": "message.delivered"}).json()["ignored"] is True
 

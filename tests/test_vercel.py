@@ -17,19 +17,16 @@ def test_off_vercel_defaults_are_unchanged():
     assert s.public_base_url == "http://localhost:8000"
 
 
-def test_vercel_uses_tmp_db_and_production_url():
+def test_vercel_uses_tmp_db_and_public_url_not_vercel_aliases():
+    # VERCEL_URL / VERCEL_PROJECT_PRODUCTION_URL can be internal aliases; texted links must not use them.
     s = Settings.from_env({
         "VERCEL": "1",
-        "VERCEL_PROJECT_PRODUCTION_URL": "transfer-pal.vercel.app",
+        "VERCEL_PROJECT_PRODUCTION_URL": "internal-alias.vercel.app",
         "VERCEL_URL": "transfer-pal-abc123.vercel.app",
     })
     assert s.db_path == "/tmp/transfer-pal.db"
-    assert s.public_base_url == "https://transfer-pal.vercel.app"
-
-
-def test_vercel_falls_back_to_deployment_url():
-    s = Settings.from_env({"VERCEL": "1", "VERCEL_URL": "transfer-pal-abc123.vercel.app"})
-    assert s.public_base_url == "https://transfer-pal-abc123.vercel.app"
+    assert s.public_base_url == "https://transfer-pal-puce.vercel.app"
+    assert Settings.from_env({"VERCEL": "1"}).public_base_url == "https://transfer-pal-puce.vercel.app"
 
 
 def test_explicit_env_wins_on_vercel():

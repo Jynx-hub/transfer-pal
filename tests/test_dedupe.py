@@ -35,7 +35,7 @@ def test_replayed_webhook_is_ignored():
     before = len(svc.messenger.outbox)
     for mid, text in (("m2", "2"), ("m1", ASK)):
         assert client.post("/webhooks/linq", json=_hook(text, mid)).json() == {"ok": True, "duplicate": True}
-    assert len(svc.messenger.outbox) == before  # no stray "Tell me which UT credit..." text
+    assert len(svc.messenger.outbox) == before  # no stray "I don't have a list open..." text
 
 
 def test_claim_message_both_stores(tmp_path):

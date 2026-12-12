@@ -59,7 +59,13 @@ def build_services(
     if settings.ate_cache_ttl_hours > 0:
         ate = CachedAteAdapter(ate, store, ttl_seconds=settings.ate_cache_ttl_hours * 3600)
 
-    plan_builder = TrackedPlanPage(LocalPlanPage(settings.public_base_url), mock=settings.uses_sample_data)
+    renderer = LocalPlanPage(
+        settings.public_base_url,
+        key=settings.plan_link_key(),
+        contact_number="" if settings.is_mock else settings.linq_from_number,
+        ate_source_url=settings.ate_source_url,
+    )
+    plan_builder = TrackedPlanPage(renderer, mock=settings.uses_sample_data)
     parser = build_parser(settings)
     bot_kwargs = {
         "today": today,

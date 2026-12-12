@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import logging
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 
@@ -14,10 +16,16 @@ from .logs import configure_logging, log_event
 from .linq import MockAdapter, parse_linq_webhook, verify_linq_signature
 from .models import PlanEvent
 from .plan import LocalPlanPage
+from .planlink import is_token
 from .services import Services, build_services
 from .web import SAMPLE_BADGE, SAMPLE_PLAN_ID, build_sample_plan, render_landing, render_not_found
 
 log = logging.getLogger(__name__)
+
+# Paths that answer JSON, so a 404 there stays JSON for API clients.
+API_PREFIXES = ("/webhooks", "/dev", "/health", "/docs", "/redoc", "/openapi")
+TOKEN_CACHE = "private, max-age=300"  # a token's plan never changes; a new revision is a new link
+STORED_CACHE = "private, no-cache"
 
 
 def create_app(services: Services | None = None) -> FastAPI:
@@ -27,6 +35,24 @@ def create_app(services: Services | None = None) -> FastAPI:
     docs = {} if svc.settings.is_mock else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="Transfer Pal", version=__version__, **docs)
     app.state.services = svc
+
+    @app.exception_handler(StarletteHTTPException)
+    async def not_found_page(request: Request, exc: StarletteHTTPException):
+        # People reach unknown pages from texts and browsers: give them a page, not raw JSON.
+        if (
+            exc.status_code == 404
+            and request.method in ("GET", "HEAD")
+            and not request.url.path.startswith(API_PREFIXES)
+        ):
+            return HTMLResponse(
+                render_not_found("That page isn't here", "The link may be mistyped, or the page moved."),
+                status_code=404,
+            )
+        return await http_exception_handler(request, exc)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        return Response(status_code=204)  # pages carry an inline SVG icon
 
     @app.get("/", response_class=HTMLResponse)
     def landing() -> HTMLResponse:
@@ -73,11 +99,15 @@ def create_app(services: Services | None = None) -> FastAPI:
 
     @app.get("/plan/{plan_id}", response_class=HTMLResponse)
     def plan_page(plan_id: str) -> HTMLResponse:
-        plan = svc.store.get_plan(plan_id)
+        # New links carry the plan as a signed token, so they open on any instance; older
+        # links are plain ids looked up in this instance's store.
+        token = is_token(plan_id)
+        plan = svc.plan_builder.decode(plan_id) if token else svc.store.get_plan(plan_id)
         if plan is None:
             # Students open these links from iMessage: give them a page, not raw JSON.
             return HTMLResponse(render_not_found(), status_code=404)
-        return HTMLResponse(svc.plan_builder.render_html(plan))
+        headers = {"Cache-Control": TOKEN_CACHE if token else STORED_CACHE}
+        return HTMLResponse(svc.plan_builder.render_html(plan), headers=headers)
 
     if svc.settings.is_mock:
 

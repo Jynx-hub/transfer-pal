@@ -49,4 +49,4 @@ def test_plan_links_follow_port_and_public_base_url():
     svc = make_services(public_base_url=Settings.from_env({"PORT": "8123"}).public_base_url)
     svc.bot.handle_inbound(STUDENT, STUDENT, ASK)
     svc.bot.handle_inbound(STUDENT, STUDENT, "1")
-    assert svc.messenger.messages_for(STUDENT)[-1].endswith("http://localhost:8123/plan/plan-1")
+    assert svc.messenger.messages_for(STUDENT)[-1].split()[-1].startswith("http://localhost:8123/plan/t1.")

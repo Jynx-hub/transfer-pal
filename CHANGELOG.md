@@ -199,3 +199,23 @@ should not count as progress made during the week:
 - `TRANSFER_PAL_DATA=sample` with `TRANSFER_PAL_MODE=real`: real Linq messaging over the SAMPLE DATA
   fixtures; plan pages keep the sample badge.
 - Tests: `tests/test_linq_webhook.py` (+17).
+
+### Stateless plan links, landing page and plan page redesign
+- Plan links carry the plan as a signed token (`/plan/t1.<zlib+base64url JSON>.<HMAC-SHA256/128>`,
+  `planlink.py`), so they open on any Vercel instance instead of 404ing when another instance's
+  `/tmp` database doesn't have the plan. No chat id or phone number in the token; tampered, forged,
+  oversized or zlib-bomb tokens get the 404 page. A 3-class link is about 640 characters. Key:
+  `PLAN_LINK_SECRET`, else derived from the Linq webhook secret / API key. Old store ids still open.
+- On Vercel without `PUBLIC_BASE_URL`, links use `https://transfer-pal-puce.vercel.app`, never the
+  `VERCEL_URL` alias.
+- New shared look (`ui.py`): landing page with a tap-to-text `sms:` button (prefilled text, Android
+  `?body=` switch, copy button for computers), 3 steps, an iMessage-style example, condensed privacy
+  notes, meta/OG tags and an inline favicon (`/favicon.ico` returns 204). The internal mode line is gone.
+- Plan page is one card per class (UT credit + core area, cost with tier, seats, CRN, numbered next
+  steps), a summary strip (classes, estimated total, core areas), Share / Copy link, an optional
+  "Text Transfer Pal" button, and the tracker details folded into `<details>`. All pages share the
+  credits footer "Built for Merry Shipmas · Linq · Shelled · Luxor" (credits only; no page claims a
+  sponsor ran anything).
+- Branded HTML 404 for unknown pages; API paths keep JSON errors.
+- A bare "2" with no open list now explains and gives an example text.
+- Tests: new `tests/test_planlink.py`, updated web/plan page/link tests.

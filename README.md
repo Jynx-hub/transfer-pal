@@ -16,7 +16,7 @@ pal  > ATE says these count for UT core Humanities (040) (sample data). Source: 
        Reply 1-3
 you  > 2
 pal  > Locked in #2: ENGL 2327 ... Covers: Humanities (040). Still missing: English Composition (010), ...
-pal  > Your plan (shareable, no login): http://localhost:8000/plan/<id>
+pal  > Your plan (shareable, no login): http://localhost:8000/plan/t1.<signed token>
 ```
 
 > **All equivalencies, sections, seats and prices in `src/transfer_pal/data/` are SAMPLE DATA**, made up
@@ -33,7 +33,8 @@ make run     # uvicorn on :8000 (PORT=xxxx to change); Ctrl-C to stop. Open / fo
 ```
 
 The default mode is mock. It runs offline with no keys. Servers keep state in `data/transfer-pal.db`
-(git-ignored), so plan links survive restarts. Deploy recipe (not deployed): [`DEPLOY.md`](DEPLOY.md).
+(git-ignored). Plan links don't depend on it: each link carries its plan as a signed token, so it
+opens on any server instance (see "Plan links" below). Deploy recipe (not deployed): [`DEPLOY.md`](DEPLOY.md).
 What changed and when: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Architecture
@@ -54,7 +55,8 @@ iMessage ──Linq──> POST /webhooks/linq ─┐            python -m trans
    6. ranking.py: 3 cheapest open sections, one per college+course, "Reply 1-3"
    7. reply "2": confirm + covered/missing core areas, then the plan link in a 2nd message
    8. PlanPageBuilder ── TrackedPlanPage (local re-solve on section filled / ATE no-equivalent)
-                          └─ LocalPlanPage: server-rendered HTML at GET /plan/{id} (no login)
+                          └─ LocalPlanPage: server-rendered HTML at GET /plan/{token} (no login,
+                             plan encoded + HMAC-signed in the link: planlink.py)
    StateStore ── SqliteStore (servers: data/transfer-pal.db) | InMemoryStore (tests, demo, CLI)
 ```
 
@@ -71,8 +73,20 @@ iMessage ──Linq──> POST /webhooks/linq ─┐            python -m trans
 | `pricing.py` | Residency tiers (in-district / out-of-district / out-of-state), SAMPLE rates |
 | `limits.py`, `logs.py` | Per-contact rate limit; JSON logs with no message bodies or numbers |
 | `web.py` | Landing page, sample plan, friendly 404 |
+| `ui.py` | Shared CSS, page shell, footer, favicon, `sms:` link helpers (no external assets) |
+| `planlink.py` | Stateless signed plan-link tokens (encode / safe decode) |
 | `bot.py` | Conversation engine |
 | `app.py` | FastAPI: `/`, `/healthz`, `/webhooks/linq` (deduped), `/plan/{id}`, `/plan/sample`, mock-only `/dev/*` |
+
+### Web pages and plan links
+
+- `/` is the landing page: tap-to-text button (shown only when a real number is configured), how it
+  works, an example conversation and the sample-data note. Pure HTML + inline CSS, mobile-first.
+- `/plan/t1.<token>` is a student's plan. The token is the plan itself (compact JSON, zlib,
+  base64url) plus a truncated HMAC-SHA256 signature, so any instance can render it with no database.
+  It never contains the chat id or phone number. Every change (pick, re-price, re-solve) texts a new
+  link. Bad or tampered tokens get the friendly 404 page. Legacy `/plan/<id>` store links still work.
+- `/plan/sample` is a demo plan built from the fixtures on each request.
 
 ### Things you can text
 
@@ -136,7 +150,8 @@ ships, because this workspace blocks writing `.env*` files; this table replaces 
 |---|---|
 | `TRANSFER_PAL_MODE` | `mock` (default) or `real` |
 | `TRANSFER_PAL_DATA` | `live` (default) or `sample`: with `real`, texts go over real Linq but answers come from the SAMPLE DATA fixtures (labeled as sample) |
-| `PUBLIC_BASE_URL` | Base for plan links (default `http://localhost:$PORT`, PORT defaults to 8000) |
+| `PUBLIC_BASE_URL` | Base for plan links (default `http://localhost:$PORT`, PORT defaults to 8000; on Vercel `https://transfer-pal-puce.vercel.app`) |
+| `PLAN_LINK_SECRET` | Optional key that signs plan links (default: derived from `LINQ_WEBHOOK_SECRET`, else `LINQ_API_KEY`; a dev key in mock mode) |
 | `TRANSFER_PAL_DB` | SQLite path (default `data/transfer-pal.db`, git-ignored); `:memory:` for in-memory |
 | `RATE_LIMIT_PER_10_MIN` | Inbound texts per contact per 10 min (default 20; 0 = off) |
 | `MAX_TEXT_CHARS` | Longer texts get a friendly "too long" reply (default 1000) |

@@ -259,3 +259,19 @@ Sources for the sponsor facts above (web search, Dec 12): [merryshipmas.com](htt
 [Luma event page](https://luma.com/26pn0mh3), [ComputeSDK: how to run a Luxor sandbox](https://www.computesdk.com/blog/how-to-run-a-luxor-sandbox),
 [luxor-ai on PyPI](https://pypi.org/project/luxor-ai/1.11.0/), [Luxor blog](https://luxor.ai/blog). The Shelled
 power-up details were still hidden on the official site when checked; verify before building.
+
+## Known limitations (2026-12-12)
+
+- **Chat state is per instance on Vercel.** Plan *links* are now stateless (signed tokens), but the
+  conversation itself (open list, chosen plan, residency, dedupe ids, rate-limit counters, the
+  sandbox contact count) still lives in each instance's `/tmp` SQLite file. If Linq's "2" lands on a
+  different instance than the request, the student gets the "no list open" reply. Fix: a shared store
+  (e.g. a hosted Postgres/Redis) behind `StateStore`.
+- **Re-solve on outside events needs the stored plan.** `/dev/plans/{id}/events` looks the plan up by
+  id in the local store, so on Vercel it only works on the instance that saved it.
+- **Plan links are bearer links.** Anyone with the link sees the plan (no name or number). Old links
+  keep showing the plan as it was when texted; each change texts a fresh link.
+- **Rotating the signing secret breaks old links.** Changing `PLAN_LINK_SECRET` (or the Linq secret
+  it's derived from) makes earlier links open the 404 page.
+- **"I took it" isn't understood.** The plan page tells students to text "I took <course> at
+  <college>", which the parser handles; a bare "I took it" falls through to help.
