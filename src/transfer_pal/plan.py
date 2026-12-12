@@ -224,6 +224,8 @@ class ShelledPlanPage:
     """
 
     BADGE = "Requirement tracker powered by Shelled"
+    # Never claim a sponsor integration that didn't run: mock mode doesn't call Shelled.
+    MOCK_BADGE = "Mock mode: re-solve runs locally; this plan is not published to Shelled"
 
     def __init__(
         self,
@@ -248,7 +250,7 @@ class ShelledPlanPage:
         return url
 
     def render_html(self, plan: Plan) -> str:
-        return self._renderer.render_html(plan, badge=self.BADGE)
+        return self._renderer.render_html(plan, badge=self.MOCK_BADGE if self._mock else self.BADGE)
 
     def apply_event(self, plan: Plan, event: PlanEvent) -> list[PlanChange]:
         # The caller re-publishes when changes come back, which pushes the new revision.

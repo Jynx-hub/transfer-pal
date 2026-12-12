@@ -93,3 +93,12 @@ def test_coverage_counts_distinct_ut_courses():
     assert "U.S. History (060) 1/2" in coverage_summary(plan)[1]  # same UT course twice
     plan.requirements[1].chosen = plan.requirements[1].chosen.model_copy(update={"ut_course": "HIS 315L"})
     assert "U.S. History (060)" in coverage_summary(plan)[0]
+
+
+def test_mock_plan_page_does_not_claim_shelled_powered_it():
+    # B5: the mock page said "powered by Shelled" although Shelled was never called.
+    plan = make_plan()
+    mock_html = ShelledPlanPage(LocalPlanPage("http://x")).render_html(plan)
+    assert "powered by Shelled" not in mock_html and "not published to Shelled" in mock_html
+    real_html = ShelledPlanPage(LocalPlanPage("http://x"), mock=False).render_html(plan)
+    assert "powered by Shelled" in real_html
