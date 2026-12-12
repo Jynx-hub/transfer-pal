@@ -27,3 +27,11 @@ should not count as progress made during the week:
 - Unknown plan links get an HTML 404 page instead of raw JSON (review B7, partly).
 - API docs (`/docs`, `/openapi.json`) are hidden outside mock mode.
 - Tests: `tests/test_web.py` (+6).
+
+### Deploy recipe (nothing deployed)
+- `Dockerfile` (Python 3.11 slim, non-root user, SQLite on a `/data` volume, `/healthz` health
+  check, mock mode by default) and `.dockerignore`.
+- `DEPLOY.md`: what the app needs, local build/run, env var **names only**, approval-gated steps,
+  rollback.
+- Tests: `tests/test_deploy.py` (+3) keep the documented env vars in sync with `config.py` and check
+  that no secret values are in the recipe.
