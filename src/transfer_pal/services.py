@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Callable
 
-from .ate import AteAdapter, FixtureAteAdapter, LuxorAteAdapter
+from .ate import AteAdapter, CachedAteAdapter, FixtureAteAdapter, LuxorAteAdapter
 from .bot import TransferPal
 from .config import Settings
 from .limits import RateLimiter
@@ -52,6 +52,9 @@ def build_services(
         browser = LuxorSandboxBrowser(settings.luxor_api_base, settings.luxor_api_key)
         ate = LuxorAteAdapter(browser, settings.ate_source_url)
         schedules = build_schedule_adapters(browser, all_via_luxor=True)
+
+    if settings.ate_cache_ttl_hours > 0:
+        ate = CachedAteAdapter(ate, store, ttl_seconds=settings.ate_cache_ttl_hours * 3600)
 
     plan_builder = ShelledPlanPage(
         LocalPlanPage(settings.public_base_url),

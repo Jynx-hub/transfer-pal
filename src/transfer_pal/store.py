@@ -27,12 +27,16 @@ class StateStore(Protocol):
     def claim_message(self, message_id: str) -> bool:
         """Record an inbound message id. True the first time, False for a replay."""
         ...
+    # Small key/value cache (ATE results). Values are JSON strings.
+    def cache_get(self, key: str) -> tuple[float, str] | None: ...
+    def cache_put(self, key: str, stored_at: float, body: str) -> None: ...
 
 
 class InMemoryStore:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._seen: set[str] = set()
+        self._cache: dict[str, tuple[float, str]] = {}
         self._chats: dict[str, str] = {}
         self._plans: dict[str, str] = {}
         self._contacts: set[str] = set()
@@ -75,6 +79,12 @@ class InMemoryStore:
             self._seen.add(message_id)
             return True
 
+    def cache_get(self, key: str) -> tuple[float, str] | None:
+        return self._cache.get(key)
+
+    def cache_put(self, key: str, stored_at: float, body: str) -> None:
+        self._cache[key] = (stored_at, body)
+
 
 class SqliteStore:
     """Same contract as InMemoryStore, persisted to a SQLite file (JSON blobs)."""
@@ -94,6 +104,8 @@ class SqliteStore:
                     PRIMARY KEY (chat_id, direction));
                 CREATE TABLE IF NOT EXISTS seen_messages (
                     message_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+                CREATE TABLE IF NOT EXISTS cache (
+                    key TEXT PRIMARY KEY, stored_at REAL NOT NULL, body TEXT NOT NULL);
                 """
             )
 
@@ -156,6 +168,17 @@ class SqliteStore:
                 "INSERT OR IGNORE INTO seen_messages (message_id) VALUES (?)", (message_id,)
             )
             return cur.rowcount == 1
+
+    def cache_get(self, key: str) -> tuple[float, str] | None:
+        row = self._one("SELECT stored_at, body FROM cache WHERE key = ?", (key,))
+        return (float(row[0]), str(row[1])) if row else None
+
+    def cache_put(self, key: str, stored_at: float, body: str) -> None:
+        self._write(
+            "INSERT INTO cache (key, stored_at, body) VALUES (?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET stored_at = excluded.stored_at, body = excluded.body",
+            (key, stored_at, body),
+        )
 
 
 def build_store(db_path: str) -> StateStore:

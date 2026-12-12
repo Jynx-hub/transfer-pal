@@ -6,7 +6,9 @@ equivalency. The shipped fixtures are SAMPLE DATA, not real UT equivalencies.
 
 from __future__ import annotations
 
-from typing import Protocol
+import json
+import time
+from typing import Callable, Protocol
 
 from .catalog import DATA_DIR, get_college, load_json
 from .luxor import ATE_EMBED_ID, LuxorBrowser, extract_embedded_json
@@ -76,6 +78,44 @@ class LuxorAteAdapter:
             # TODO(real): parse the real ATE results table into the same dict shape.
             raise AteUnavailable("real ATE page parsing is not implemented yet")
         return _rows_to_equivalencies(data, self.source_url)
+
+
+class CachedAteAdapter:
+    """Wraps any AteAdapter with a per-institution cache and a TTL.
+
+    Repeat questions about the same college don't re-run the lookup (in real mode that's a browser
+    session). Failures are never cached. With SqliteStore the cache survives restarts.
+    """
+
+    def __init__(
+        self,
+        inner: AteAdapter,
+        store,
+        ttl_seconds: float,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self._inner = inner
+        self._store = store
+        self._ttl = ttl_seconds
+        self._clock = clock
+        self.hits = 0
+        self.misses = 0
+
+    @property
+    def source_url(self) -> str:
+        return self._inner.source_url
+
+    def lookup(self, college_key: str) -> list[Equivalency]:
+        key = f"ate:{college_key}"
+        now = self._clock()
+        cached = self._store.cache_get(key)
+        if cached is not None and now - cached[0] < self._ttl:
+            self.hits += 1
+            return [Equivalency.model_validate(row) for row in json.loads(cached[1])]
+        self.misses += 1
+        rows = self._inner.lookup(college_key)
+        self._store.cache_put(key, now, json.dumps([r.model_dump() for r in rows]))
+        return rows
 
 
 def counting_equivalencies(

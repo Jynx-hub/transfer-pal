@@ -161,3 +161,9 @@ should not count as progress made during the week:
 - The landing page privacy note now says logs never contain message text or numbers.
 - Tests: `tests/test_logs.py` (+5), including a full webhook conversation whose logs are searched
   for the message text and the phone number.
+
+### ATE result cache with a TTL (TASKS Day 2 cache item, mock source)
+- New `CachedAteAdapter` wraps any `AteAdapter` (fixture today, Luxor later) with a per-institution
+  cache in the state store (SQLite table `cache`, so it survives restarts). `ATE_CACHE_TTL_HOURS`
+  (default 24, 0 = off). Failures are never cached. Hit/miss counters for tests.
+- Tests: `tests/test_ate_cache.py` (+5).

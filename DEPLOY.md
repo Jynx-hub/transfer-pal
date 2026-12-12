@@ -33,6 +33,7 @@ Without Docker: `make run PORT=8123` (plan links follow the port unless `PUBLIC_
 | `LUXOR_API_KEY` | real mode, Luxor proof | See `docs/POWERUP_PROOF_PLAN.md`; the adapter isn't wired yet |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | optional | Metered; off unless all three are set and approved |
 | `RATE_LIMIT_PER_10_MIN` | optional | Inbound texts per contact per 10 minutes (default 20; 0 = off) |
+| `ATE_CACHE_TTL_HOURS` | optional | How long ATE results per college are reused (default 24; 0 = off) |
 | `MAX_TEXT_CHARS` | optional | Longer texts get a friendly "too long" reply (default 1000) |
 
 ## Steps (once approved)
