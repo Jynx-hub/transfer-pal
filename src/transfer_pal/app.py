@@ -8,21 +8,37 @@ import logging
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
+from . import __version__
+
 from .linq import MockAdapter, parse_linq_webhook, verify_linq_signature
 from .models import PlanEvent
+from .plan import LocalPlanPage
 from .services import Services, build_services
+from .web import SAMPLE_BADGE, SAMPLE_PLAN_ID, build_sample_plan, render_landing, render_not_found
 
 log = logging.getLogger(__name__)
 
 
 def create_app(services: Services | None = None) -> FastAPI:
     svc = services or build_services()
-    app = FastAPI(title="Transfer Pal", version="0.1.0")
+    # API docs are handy locally; a public real-mode server doesn't need to advertise them.
+    docs = {} if svc.settings.is_mock else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="Transfer Pal", version=__version__, **docs)
     app.state.services = svc
+
+    @app.get("/", response_class=HTMLResponse)
+    def landing() -> HTMLResponse:
+        return HTMLResponse(render_landing(svc.settings))
 
     @app.get("/health")
     def health() -> dict:
         return {"ok": True, "mode": svc.settings.mode}
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        """Liveness + a cheap store round trip, for a host's health check."""
+        svc.store.get_plan(SAMPLE_PLAN_ID)
+        return {"ok": True, "mode": svc.settings.mode, "version": __version__}
 
     @app.post("/webhooks/linq")
     async def linq_webhook(request: Request, background: BackgroundTasks) -> dict:
@@ -43,11 +59,17 @@ def create_app(services: Services | None = None) -> FastAPI:
         background.add_task(svc.bot.handle_inbound, msg.chat_id, msg.sender, msg.text)
         return {"ok": True}
 
+    @app.get(f"/plan/{SAMPLE_PLAN_ID}", response_class=HTMLResponse)
+    def sample_plan_page() -> HTMLResponse:
+        page = LocalPlanPage(svc.settings.public_base_url)
+        return HTMLResponse(page.render_html(build_sample_plan(), badge=SAMPLE_BADGE))
+
     @app.get("/plan/{plan_id}", response_class=HTMLResponse)
     def plan_page(plan_id: str) -> HTMLResponse:
         plan = svc.store.get_plan(plan_id)
         if plan is None:
-            raise HTTPException(status_code=404, detail="plan not found")
+            # Students open these links from iMessage: give them a page, not raw JSON.
+            return HTMLResponse(render_not_found(), status_code=404)
         return HTMLResponse(svc.plan_builder.render_html(plan))
 
     if svc.settings.is_mock:
