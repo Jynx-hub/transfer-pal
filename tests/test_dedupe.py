@@ -87,3 +87,28 @@ def test_gitignore_keeps_local_db_out_but_tracks_fixtures():
 
     lines = (Path(__file__).resolve().parent.parent / ".gitignore").read_text().splitlines()
     assert "/data/" in lines and "data/" not in lines
+
+
+def test_webhook_rejects_non_string_fields():
+    # Review B8: these used to be str()-ed and processed.
+    bad = [
+        {"from": ["+1", "+2"], "text": "hi"},
+        {"from": "+1", "text": {"a": 1}},
+        {"from": "+1", "text": ["hi"]},
+        {"from": {"x": 1}, "text": "hi"},
+        {"from": "+1", "chat_id": True, "text": "hi"},
+        {"from": "+1", "text": "   "},
+        {"from": "+1" * 100, "text": "hi"},
+    ]
+    for payload in bad:
+        assert parse_linq_webhook(payload) is None, payload
+    ok = parse_linq_webhook({"from": "+1", "chat_id": 42, "text": "hi"})
+    assert ok is not None and ok.chat_id == "42"
+
+
+def test_rejected_payload_uses_no_contact_slot():
+    svc = make_services()
+    client = TestClient(create_app(svc))
+    r = client.post("/webhooks/linq", json={"from": ["+1", "+2"], "text": "hi"})
+    assert r.json() == {"ok": True, "ignored": True}
+    assert svc.store.contact_count() == 0

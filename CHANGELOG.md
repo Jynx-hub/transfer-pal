@@ -82,3 +82,9 @@ should not count as progress made during the week:
 - Verified live on :8123: made a plan over the webhook, restarted uvicorn, and the plan link still
   returned 200; the dedupe table survived too.
 - Tests: +3 in `tests/test_dedupe.py` (restart over HTTP, defaults, `.gitignore`).
+
+### Strict webhook field types (review B8)
+- `parse_linq_webhook` ignores payloads whose `from`, `chat_id` or `text` aren't non-empty strings
+  (an integer chat id is accepted), and over-long sender or chat ids. A list `from` no longer burns
+  one of the 100 sandbox contact slots, and a dict `text` is no longer parsed as `"{'a': 1}"`.
+- Tests: +2 in `tests/test_dedupe.py`.

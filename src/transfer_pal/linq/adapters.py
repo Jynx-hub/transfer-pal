@@ -149,7 +149,13 @@ def parse_linq_webhook(payload: dict[str, Any]) -> InboundMessage | None:
         text = " ".join(
             str(p.get("value") or p.get("text") or "") for p in data["parts"] if isinstance(p, dict)
         ).strip()
-    if not (sender and chat_id and text):
+    # Reject odd types instead of str()-ing them: a list "from" would burn one of the 100
+    # sandbox contact slots, and a dict "text" would be parsed as "{'a': 1}".
+    if isinstance(chat_id, int) and not isinstance(chat_id, bool):
+        chat_id = str(chat_id)
+    if not all(isinstance(v, str) and v.strip() for v in (sender, chat_id, text)):
+        return None
+    if len(sender) > 64 or len(chat_id) > 128:
         return None
     # TODO(real): confirm which field carries Linq's stable message id (retries must reuse it).
     message_id = _dig(data, "message_id", "message.id", "message.guid", "guid", "id") or payload.get("id")
