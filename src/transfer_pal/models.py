@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Modality = Literal["online", "in_person", "hybrid", "any"]
-IntentKind = Literal["find", "counts", "choose", "confirm", "took", "status", "help"]
+IntentKind = Literal["find", "counts", "choose", "confirm", "took", "residency", "status", "help"]
 
 MODALITY_LABELS = {"online": "online", "in_person": "in person", "hybrid": "hybrid", "any": "any format"}
 
@@ -27,6 +27,7 @@ class Intent(BaseModel):
     sort_by: Literal["price"] = "price"
     choice: int | None = None
     took_count: int | None = None  # "I took one history class" -> 1 (else the whole area)
+    residency: str | None = None  # see pricing.py: "in" | "out" | "state" | "home:<college>"
 
 
 class Equivalency(BaseModel):
@@ -68,6 +69,8 @@ class Option(BaseModel):
     crn: str | None = None
     seats_open: int | None = None
     price_usd: float | None = None  # None means we have no live price; never invented
+    base_price_usd: float | None = None  # in-district price the residency tiers start from
+    price_tier: str | None = None  # "in_district" | "out_of_district" | "out_of_state"
     class_search_url: str
     ate_source_url: str
     sample_data: bool = True
@@ -128,3 +131,5 @@ class ChatState(BaseModel):
     shown: list[Option] = Field(default_factory=list)  # the 1-3 we texted
     bundle: list[Requirement] = Field(default_factory=list)  # multi-area ask: cheapest per area
     plan_id: str | None = None
+    residency: str = ""  # "" = not asked yet; see pricing.py
+    residency_asked: bool = False

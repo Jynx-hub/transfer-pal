@@ -116,3 +116,16 @@ should not count as progress made during the week:
 - Every reply says it's self-reported: "marked as done (you told me; I don't check transcripts)".
   An open 1-3 list stays open.
 - Tests: `tests/test_took.py` (+17).
+
+### Residency-aware pricing with one follow-up question (TASKS Day 5)
+- The first priced list in a chat ends with one question: "Prices are in-district (sample rates).
+  Live outside the district? Text "out of district", "out of state" or "I live in Austin" and I'll
+  re-price." It's asked once per chat, and never for schools with no live price.
+- Answers: "out of district", "out of state", "in district", or "I live in <city>" (in-district for
+  that college, out-of-district elsewhere). Residency can also ride along with an ask ("humanities
+  online, out of state").
+- Answering re-prices and re-ranks an open list or bundle and re-prices the plan's rows and
+  alternatives. Non-in-district prices are labeled ("$339 out-of-district").
+- New `pricing.py`. Per-credit rates and district cities in `colleges.json` are SAMPLE DATA.
+  Options keep `base_price_usd` so re-pricing never compounds; unpriced options stay unpriced.
+- Tests: `tests/test_residency.py` (+17).

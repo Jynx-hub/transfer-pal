@@ -28,6 +28,7 @@ from .catalog import (
     words,
 )
 from .models import Intent
+from .pricing import detect_residency
 
 log = logging.getLogger(__name__)
 
@@ -223,6 +224,7 @@ class RuleBasedParser:
             modality=detect_modality(lower),
             college=college.key if college else None,
             college_name=college_name,
+            residency=detect_residency(lower),
         )
 
         if re.search(r"\bcounts?\b", lower):
@@ -238,6 +240,8 @@ class RuleBasedParser:
         extra = [] if ut_course else [a for a in detect_core_areas(lower) if a != area]
         if ut_course or area:
             return Intent(kind="find", ut_core_area=area, ut_course=ut_course, extra_areas=extra, **base)
+        if base["residency"]:
+            return Intent(kind="residency", term=term, residency=base["residency"])
         if STATUS_RE.search(lower):
             return Intent(kind="status", term=term)
         return Intent(kind="help", term=term)

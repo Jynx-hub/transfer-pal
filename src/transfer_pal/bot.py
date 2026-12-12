@@ -14,6 +14,7 @@ from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
 from .parsing import LlmParser, is_confirm, parse_choice
 from .plan import PlanPageBuilder, coverage_summary
+from .pricing import TIER_LABELS, describe, reprice_all
 from .ranking import sort_options, top_choices
 from .schedules import ScheduleAdapter
 from .search import find_options
@@ -31,14 +32,24 @@ HELP = (
 
 
 def _price(o: Option) -> str:
-    return f", ${o.price_usd:,.0f}" if o.price_usd is not None else ""
+    if o.price_usd is None:
+        return ""
+    tier = f" {TIER_LABELS[o.price_tier]}" if o.price_tier and o.price_tier != "in_district" else ""
+    return f", ${o.price_usd:,.0f}{tier}"
+
+
+RESIDENCY_ASK = (
+    "Prices are in-district (sample rates). Live outside the district? Text \"out of district\", "
+    "\"out of state\" or \"I live in Austin\" and I'll re-price."
+)
 
 
 def format_option(i: int, o: Option) -> str:
     if o.has_live_data:
         modality = MODALITY_LABELS.get(o.modality or "", o.modality or "")
+        tier = f" {TIER_LABELS[o.price_tier]}" if o.price_tier and o.price_tier != "in_district" else ""
         return (
-            f"{i}) {o.course} {o.title} @ {o.college_name}: ${o.price_usd:,.0f}, {modality}, "
+            f"{i}) {o.course} {o.title} @ {o.college_name}: ${o.price_usd:,.0f}{tier}, {modality}, "
             f"{o.seats_open} seats open → UT {o.ut_course}"
         )
     return f"{i}) {o.course} {o.title} @ {o.college_name} → UT {o.ut_course} (no live seats/price; see class search)"
@@ -122,12 +133,16 @@ class TransferPal:
             self.store.save_chat(chat)
             return True
         intent = self._parse(chat, text)
+        if intent.residency:
+            # "humanities online, out of district" sets residency and searches in one text.
+            chat.residency, chat.residency_asked = intent.residency, True
         handler = {
             "find": self._find,
             "counts": self._counts,
             "choose": self._choose,
             "confirm": self._confirm,
             "took": self._took,
+            "residency": self._residency,
             "status": self._status,
         }.get(intent.kind, self._help)
         handler(chat, intent)
@@ -207,7 +222,7 @@ class TransferPal:
             return
 
         result = find_options(intent, self.ate, self.schedules)
-        candidates = sort_options(result.options)
+        candidates = sort_options(reprice_all(result.options, chat.residency))
         shown = top_choices(candidates, 3)
         where = intent.college_name or "the 4 demo colleges"
         modality = MODALITY_LABELS[intent.modality]
@@ -246,6 +261,7 @@ class TransferPal:
         for college in result.no_live_schedule:
             lines.append(f"I can't see live seats/prices for {college.name}. Check: {college.class_search_url}")
         lines.extend(result.errors)
+        lines.extend(self._residency_ask(chat, shown))
         lines.append("Reply 1" if len(shown) == 1 else f"Reply 1-{len(shown)}")
         self._send(chat, "\n".join(lines))
 
@@ -347,7 +363,7 @@ class TransferPal:
         for code in areas:
             one = intent.model_copy(update={"ut_core_area": code, "extra_areas": []})
             result = find_options(one, self.ate, self.schedules)
-            candidates = sort_options(result.options)
+            candidates = sort_options(reprice_all(result.options, chat.residency))
             for college in result.no_live_schedule:
                 no_schedule[college.key] = college
             errors.extend(e for e in result.errors if e not in errors)
@@ -385,6 +401,7 @@ class TransferPal:
         for college in no_schedule.values():
             lines.append(f"I can't see live seats/prices for {college.name}. Check: {college.class_search_url}")
         lines.extend(errors)
+        lines.extend(self._residency_ask(chat, [r.chosen for r in bundle if r.chosen]))
         lines.append(self._bundle_prompt(len(bundle)) if len(bundle) > 1 else "Reply \"all\" to add it, or 1 for more choices.")
         self._send(chat, "\n".join(lines))
 
@@ -416,6 +433,35 @@ class TransferPal:
             ),
         )
         self._send(chat, f"Your plan (shareable, no login): {url}")
+
+    # --- residency ---------------------------------------------------------------------------
+
+    @staticmethod
+    def _residency_ask(chat: ChatState, shown: list[Option]) -> list[str]:
+        """Ask once per chat, only when residency is unknown and a shown price depends on it."""
+        if chat.residency or chat.residency_asked or not any(o.price_tier for o in shown):
+            return []
+        chat.residency_asked = True
+        return [RESIDENCY_ASK]
+
+    def _residency(self, chat: ChatState, intent: Intent) -> None:
+        self._send(chat, f"Got it: pricing you as {describe(chat.residency)} (sample rates).")
+        plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None
+        if plan and any(r.chosen for r in plan.requirements):
+            for req in plan.requirements:
+                if req.chosen:
+                    req.chosen = reprice_all([req.chosen], chat.residency)[0]
+                req.alternatives = reprice_all(req.alternatives, chat.residency)
+            plan.history.append(f"Re-priced as {describe(chat.residency)}")
+            self.plan_builder.publish(plan)
+            self.store.save_plan(plan)
+        # Re-send an open list with the new prices (the ranking can change).
+        if chat.stage == "awaiting_choice" and chat.intent:
+            self._find(chat, chat.intent, ack=False)
+        elif chat.stage == "awaiting_bundle" and chat.intent:
+            self._find_bundle(chat, chat.intent)
+        elif plan:
+            self._send(chat, "Your plan's prices are updated too.")
 
     # --- "I already took X" -------------------------------------------------------------------
 

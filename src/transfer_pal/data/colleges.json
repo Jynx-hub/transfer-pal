@@ -1,46 +1,124 @@
 {
-  "_notice": "College directory for the demo. class_search_url values are public class-search entry points; verify before launch.",
+  "_notice": "College directory for the demo. class_search_url values are public class-search entry points; verify before launch. tuition_per_credit and district_cities are SAMPLE DATA for the residency-pricing demo, not real rates or district maps.",
   "colleges": [
     {
       "key": "dallas",
       "name": "Dallas College",
-      "aliases": ["dallas college", "dcccd", "dallas county community college", "dallas cc"],
+      "aliases": [
+        "dallas college",
+        "dcccd",
+        "dallas county community college",
+        "dallas cc"
+      ],
       "state": "TX",
       "live_schedule": true,
       "schedule_via": "luxor",
-      "class_search_url": "https://www.dallascollege.edu/courses/"
+      "class_search_url": "https://www.dallascollege.edu/courses/",
+      "tuition_per_credit": {
+        "in_district": 79,
+        "out_of_district": 135,
+        "out_of_state": 215
+      },
+      "district_cities": [
+        "dallas",
+        "irving",
+        "garland",
+        "mesquite",
+        "richardson",
+        "grand prairie",
+        "desoto",
+        "cedar hill"
+      ]
     },
     {
       "key": "acc",
       "name": "Austin Community College",
-      "aliases": ["austin community college", "acc", "austin cc"],
+      "aliases": [
+        "austin community college",
+        "acc",
+        "austin cc"
+      ],
       "state": "TX",
       "live_schedule": true,
       "schedule_via": "fixture",
-      "class_search_url": "https://www.austincc.edu/class-schedule"
+      "class_search_url": "https://www.austincc.edu/class-schedule",
+      "tuition_per_credit": {
+        "in_district": 71,
+        "out_of_district": 255,
+        "out_of_state": 350
+      },
+      "district_cities": [
+        "austin",
+        "round rock",
+        "cedar park",
+        "pflugerville",
+        "kyle",
+        "leander",
+        "georgetown",
+        "san marcos"
+      ]
     },
     {
       "key": "collin",
       "name": "Collin College",
-      "aliases": ["collin college", "collin"],
+      "aliases": [
+        "collin college",
+        "collin"
+      ],
       "state": "TX",
       "live_schedule": true,
       "schedule_via": "fixture",
-      "class_search_url": "https://www.collin.edu/schedule/"
+      "class_search_url": "https://www.collin.edu/schedule/",
+      "tuition_per_credit": {
+        "in_district": 63,
+        "out_of_district": 113,
+        "out_of_state": 190
+      },
+      "district_cities": [
+        "plano",
+        "mckinney",
+        "frisco",
+        "allen",
+        "wylie",
+        "prosper"
+      ]
     },
     {
       "key": "lonestar",
       "name": "Lone Star College",
-      "aliases": ["lone star college", "lone star", "lonestar", "lsc"],
+      "aliases": [
+        "lone star college",
+        "lone star",
+        "lonestar",
+        "lsc"
+      ],
       "state": "TX",
       "live_schedule": true,
       "schedule_via": "fixture",
-      "class_search_url": "https://www.lonestar.edu/class-schedule.htm"
+      "class_search_url": "https://www.lonestar.edu/class-schedule.htm",
+      "tuition_per_credit": {
+        "in_district": 66,
+        "out_of_district": 146,
+        "out_of_state": 220
+      },
+      "district_cities": [
+        "houston",
+        "the woodlands",
+        "kingwood",
+        "tomball",
+        "cypress",
+        "conroe",
+        "humble"
+      ]
     },
     {
       "key": "smc",
       "name": "Santa Monica College",
-      "aliases": ["santa monica college", "santa monica", "smc"],
+      "aliases": [
+        "santa monica college",
+        "santa monica",
+        "smc"
+      ],
       "state": "CA",
       "live_schedule": false,
       "schedule_via": null,
@@ -49,7 +127,12 @@
     {
       "key": "nova",
       "name": "Northern Virginia Community College",
-      "aliases": ["northern virginia community college", "northern virginia", "nova", "nvcc"],
+      "aliases": [
+        "northern virginia community college",
+        "northern virginia",
+        "nova",
+        "nvcc"
+      ],
       "state": "VA",
       "live_schedule": false,
       "schedule_via": null,
@@ -58,7 +141,10 @@
     {
       "key": "valencia",
       "name": "Valencia College",
-      "aliases": ["valencia college", "valencia"],
+      "aliases": [
+        "valencia college",
+        "valencia"
+      ],
       "state": "FL",
       "live_schedule": false,
       "schedule_via": null,

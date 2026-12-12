@@ -26,6 +26,8 @@ class College(BaseModel):
     live_schedule: bool
     schedule_via: str | None = None  # "luxor" | "fixture" | None
     class_search_url: str
+    tuition_per_credit: dict[str, float] = {}  # SAMPLE DATA: in_district / out_of_district / out_of_state
+    district_cities: list[str] = []  # SAMPLE DATA: cities treated as in-district
 
 
 class CoreArea(BaseModel):
