@@ -22,6 +22,7 @@ class InboundMessage:
     chat_id: str
     sender: str
     text: str
+    message_id: str | None = None  # for webhook dedupe; None when the payload carries no id
 
 
 @dataclass
@@ -150,4 +151,11 @@ def parse_linq_webhook(payload: dict[str, Any]) -> InboundMessage | None:
         ).strip()
     if not (sender and chat_id and text):
         return None
-    return InboundMessage(chat_id=str(chat_id), sender=str(sender), text=str(text))
+    # TODO(real): confirm which field carries Linq's stable message id (retries must reuse it).
+    message_id = _dig(data, "message_id", "message.id", "message.guid", "guid", "id") or payload.get("id")
+    return InboundMessage(
+        chat_id=str(chat_id),
+        sender=str(sender),
+        text=str(text),
+        message_id=str(message_id) if message_id not in (None, "") else None,
+    )

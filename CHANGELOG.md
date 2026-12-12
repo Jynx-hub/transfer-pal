@@ -56,3 +56,10 @@ should not count as progress made during the week:
 - A second pick after the list closed (double tap) gets "You already picked from that list…"
   instead of "Tell me which UT credit you need first".
 - Tests: `tests/test_picks.py` (+29).
+
+### Webhook idempotency (review B6)
+- `parse_linq_webhook` now extracts a message id (`message_id`, `message.id`, `guid`, `id`, or the
+  event's top-level `id`). The exact Linq field is still `TODO(real)`.
+- `StateStore.claim_message` records each id once (atomic `INSERT OR IGNORE` in SQLite, locked set
+  in memory). A replayed webhook returns `{"ok": true, "duplicate": true}` and sends nothing.
+- Tests: `tests/test_dedupe.py` (+5), including a restart and an 8-thread replay race.

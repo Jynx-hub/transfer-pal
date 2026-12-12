@@ -55,6 +55,9 @@ def create_app(services: Services | None = None) -> FastAPI:
         msg = parse_linq_webhook(payload) if isinstance(payload, dict) else None
         if msg is None:
             return {"ok": True, "ignored": True}
+        # Linq retries a webhook it thinks failed; a replay must not re-run the conversation.
+        if msg.message_id and not svc.store.claim_message(f"linq:{msg.message_id}"):
+            return {"ok": True, "duplicate": True}
         # Return fast; the bot sends its "Checking..." reply first, then the results.
         background.add_task(svc.bot.handle_inbound, msg.chat_id, msg.sender, msg.text)
         return {"ok": True}

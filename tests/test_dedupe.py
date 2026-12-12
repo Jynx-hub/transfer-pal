@@ -1,0 +1,62 @@
+"""Webhook idempotency: a replayed Linq webhook must not re-run the conversation (review B6)."""
+
+from __future__ import annotations
+
+import threading
+
+from fastapi.testclient import TestClient
+
+from transfer_pal.app import create_app
+from transfer_pal.linq import parse_linq_webhook
+from transfer_pal.store import InMemoryStore, SqliteStore
+
+from .conftest import make_services
+from .test_conversation import ASK, STUDENT
+
+
+def _hook(text, mid):
+    return {"event": "message.received", "data": {"chat_id": STUDENT, "from": STUDENT, "text": text, "message_id": mid}}
+
+
+def test_message_id_is_parsed_from_common_shapes():
+    assert parse_linq_webhook(_hook("hi", "m1")).message_id == "m1"
+    nested = {"type": "message.received", "data": {"message": {"id": "m2", "from": "+1", "text": "hi"}}}
+    assert parse_linq_webhook(nested).message_id == "m2"
+    top = {"id": "evt_9", "event": "message.received", "data": {"from": "+1", "text": "hi"}}
+    assert parse_linq_webhook(top).message_id == "evt_9"
+    assert parse_linq_webhook({"from": "+1", "text": "hi"}).message_id is None
+
+
+def test_replayed_webhook_is_ignored():
+    svc = make_services()
+    client = TestClient(create_app(svc))
+    assert client.post("/webhooks/linq", json=_hook(ASK, "m1")).json() == {"ok": True}
+    assert client.post("/webhooks/linq", json=_hook("2", "m2")).json() == {"ok": True}
+    before = len(svc.messenger.outbox)
+    for mid, text in (("m2", "2"), ("m1", ASK)):
+        assert client.post("/webhooks/linq", json=_hook(text, mid)).json() == {"ok": True, "duplicate": True}
+    assert len(svc.messenger.outbox) == before  # no stray "Tell me which UT credit..." text
+
+
+def test_claim_message_both_stores(tmp_path):
+    for store in (InMemoryStore(), SqliteStore(str(tmp_path / "s.db"))):
+        assert store.claim_message("a") is True
+        assert store.claim_message("a") is False
+        assert store.claim_message("b") is True
+
+
+def test_dedupe_survives_restart(tmp_path):
+    db = str(tmp_path / "s.db")
+    assert SqliteStore(db).claim_message("linq:m1") is True
+    assert SqliteStore(db).claim_message("linq:m1") is False
+
+
+def test_concurrent_replays_claim_once(tmp_path):
+    store = SqliteStore(str(tmp_path / "s.db"))
+    wins = []
+    threads = [threading.Thread(target=lambda: wins.append(store.claim_message("x"))) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert wins.count(True) == 1

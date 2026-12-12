@@ -22,10 +22,16 @@ class StateStore(Protocol):
     def contact_count(self) -> int: ...
     def message_count(self, chat_id: str, direction: Direction) -> int: ...
     def incr_message_count(self, chat_id: str, direction: Direction) -> None: ...
+    # Webhook idempotency
+    def claim_message(self, message_id: str) -> bool:
+        """Record an inbound message id. True the first time, False for a replay."""
+        ...
 
 
 class InMemoryStore:
     def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._seen: set[str] = set()
         self._chats: dict[str, str] = {}
         self._plans: dict[str, str] = {}
         self._contacts: set[str] = set()
@@ -61,6 +67,13 @@ class InMemoryStore:
         key = (chat_id, direction)
         self._counts[key] = self._counts.get(key, 0) + 1
 
+    def claim_message(self, message_id: str) -> bool:
+        with self._lock:
+            if message_id in self._seen:
+                return False
+            self._seen.add(message_id)
+            return True
+
 
 class SqliteStore:
     """Same contract as InMemoryStore, persisted to a SQLite file (JSON blobs)."""
@@ -77,6 +90,8 @@ class SqliteStore:
                 CREATE TABLE IF NOT EXISTS message_counts (
                     chat_id TEXT NOT NULL, direction TEXT NOT NULL, n INTEGER NOT NULL,
                     PRIMARY KEY (chat_id, direction));
+                CREATE TABLE IF NOT EXISTS seen_messages (
+                    message_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
                 """
             )
 
@@ -132,6 +147,13 @@ class SqliteStore:
             "ON CONFLICT(chat_id, direction) DO UPDATE SET n = n + 1",
             (chat_id, direction),
         )
+
+    def claim_message(self, message_id: str) -> bool:
+        with self._lock, self._db:
+            cur = self._db.execute(
+                "INSERT OR IGNORE INTO seen_messages (message_id) VALUES (?)", (message_id,)
+            )
+            return cur.rowcount == 1
 
 
 def build_store(db_path: str) -> StateStore:
