@@ -42,7 +42,7 @@ def test_landing_has_three_steps_and_example_conversation():
         assert step in page
     assert 'class="b me"' in page and 'class="b pal"' in page
     assert "$237" in page and "$251" in page and "$262" in page and ">2</div>" in page
-    assert '<a href="/plan/sample">sample plan</a>' in page
+    assert '<a href="/plan/sample">See your plan</a>' in page
 
 
 def test_landing_shows_number_only_in_real_mode():

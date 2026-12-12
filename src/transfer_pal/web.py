@@ -69,8 +69,8 @@ LANDING_CSS = """
 .cta{margin-top:28px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .cta .btn-primary{font-size:1.1rem;padding:14px 28px;border-radius:16px}
 .num{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums}
-.copyrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#copystatus{min-height:1.4em}
+.btnstack{display:inline-grid;gap:12px;width:max-content;max-width:100%}
+#copystatus:empty{display:none}
 .phone{max-width:360px;width:100%;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:36px;
 box-shadow:var(--shadow);padding:18px 14px 22px}
 .phone-head{text-align:center;font-size:.8rem;color:var(--muted);padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
@@ -123,10 +123,12 @@ def _cta(settings: Settings) -> str:
     if settings.linq_from_number and not settings.is_mock:
         number = settings.linq_from_number
         return f"""<div class="cta">
+<div class="btnstack">
 <a id="textit" class="btn btn-primary" href="{e(ui.sms_href(number, PREFILL))}">Text it now</a>
+<button id="copytext" class="btn btn-ghost" type="button" data-text="{e(PREFILL)}">Copy the text</button>
+</div>
 <p class="num">{e(ui.format_us_number(number))}</p>
-<div class="copyrow"><button id="copytext" class="btn btn-ghost" type="button" data-text="{e(PREFILL)}">Copy the text</button>
-<span class="muted small">On a computer? Text it from your phone.</span></div>
+<p class="muted small">On a computer? Text it from your phone.</p>
 <p id="copystatus" class="muted small" role="status"></p>
 </div>"""
     return """<div class="cta">
@@ -142,10 +144,10 @@ def _conversation() -> str:
 <div class="msgs">
 <div class="b me">{e(PREFILL)}</div>
 <div class="b pal">Checking UT's transfer data and the live schedule...</div>
-<div class="b pal">These count for UT Humanities (040), sample data:<ol>
+<div class="b pal">These count for UT Humanities (040):<ol>
 <li>ENGL 2322 &middot; $237</li><li>ENGL 2327 &middot; $251</li><li>ENGL 2332 &middot; $262</li></ol>Reply 1-3</div>
 <div class="b me">2</div>
-<div class="b pal">Locked in #2: ENGL 2327 at Dallas College. Your plan: <a href="/plan/{SAMPLE_PLAN_ID}">sample plan</a></div>
+<div class="b pal">Locked in #2: ENGL 2327 at Dallas College. Your plan: <a href="/plan/{SAMPLE_PLAN_ID}">See your plan</a></div>
 </div></div>"""
 
 
