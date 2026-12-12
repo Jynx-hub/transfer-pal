@@ -70,6 +70,42 @@ def normalize_term(value: str | None, today: date) -> str | None:
     return f"{m.group(1).title()} {m.group(2)}" if m else None
 
 
+# --- picks ("2", "two", "the second one", "option 3") -----------------------------------------
+
+NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5,
+    "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5,
+    "last": -1,
+}  # fmt: skip
+# Words that may surround a pick without changing it. Anything else means it isn't a bare pick,
+# so "need 2 history classes" is a new request, not option 2.
+PICK_FILLER = {
+    "the", "option", "opt", "number", "no", "num", "choice", "pick", "i", "ill", "i'll", "id", "i'd",
+    "take", "want", "choose", "go", "with", "let's", "lets", "let", "do", "please", "pls", "plz",
+    "ok", "okay", "yes", "yeah", "yep", "sure", "that", "that's", "thats", "is", "it", "for", "me",
+    "like", "gimme", "give", "im", "i'm", "gonna", "just", "then", "thanks", "thank", "you", "ty",
+    "a", "an", "on", "from", "list", "sounds", "good", "great", "perfect", "cool", "lol", "hmm",
+}  # fmt: skip
+
+
+def parse_choice(text: str) -> int | None:
+    """The option number in a bare pick, or None. Returns -1 for "the last one"."""
+    tokens = re.findall(r"[a-z0-9']+", text.lower().replace("#", " "))
+    if not tokens or len(tokens) > 8:
+        return None
+    numbers = [t for t in tokens if t.isdigit() or t in NUMBER_WORDS]
+    # "one" is filler in "the second one" but the pick in "one" or "option one".
+    if len(numbers) > 1 and "one" in numbers:
+        numbers = [t for t in numbers if t != "one"]
+    if len(numbers) != 1 or any(t not in PICK_FILLER and t != "one" for t in tokens if t != numbers[0]):
+        return None
+    token = numbers[0]
+    if token.isdigit():
+        return int(token) if len(token) <= 3 else None
+    return NUMBER_WORDS[token]
+
+
 # --- rule-based parser ------------------------------------------------------------------------
 
 CHOICE_RE = re.compile(r"^\s*#?\s*([1-9])\s*[.)!]?\s*$")
@@ -139,6 +175,8 @@ class RuleBasedParser:
 
         if m := CHOICE_RE.match(lower):
             return Intent(kind="choose", choice=int(m.group(1)), term=term)
+        if (n := parse_choice(lower)) is not None and (1 <= n <= 9 or n == -1):
+            return Intent(kind="choose", choice=n, term=term)
 
         college: College | None = match_college(text)
         college_name = college.name if college else None

@@ -46,3 +46,13 @@ should not count as progress made during the week:
   College", "Austin College" and "Dallas Baptist University" are not mistaken for demo colleges.
 - HELP now lists the core areas you can ask for (review: "I need a class" got no hint).
 - Tests: `tests/test_typos.py` (+18).
+
+### Number words and pick phrases
+- Picks accept "two", "the second one", "2nd", "option 3", "#2 please", "I'll take number 1",
+  "the last one". A pick must be a bare pick (only filler words around one number), so "need 2
+  history classes" is still a new request.
+- With a list open, text that doesn't parse gets "Reply 1-3 to pick from my list, or text a new
+  request." instead of the generic intro.
+- A second pick after the list closed (double tap) gets "You already picked from that list…"
+  instead of "Tell me which UT credit you need first".
+- Tests: `tests/test_picks.py` (+29).

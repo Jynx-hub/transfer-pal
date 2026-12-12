@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import secrets
 import threading
 from datetime import date, datetime, timezone
@@ -13,7 +12,7 @@ from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
 from .catalog import colleges, core_areas, core_display, get_college
 from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
-from .parsing import LlmParser
+from .parsing import LlmParser, parse_choice
 from .plan import PlanPageBuilder, coverage_summary
 from .ranking import sort_options, top_choices
 from .schedules import ScheduleAdapter
@@ -21,8 +20,6 @@ from .search import find_options
 from .store import StateStore
 
 log = logging.getLogger(__name__)
-
-PICK_RE = re.compile(r"^\s*#?\s*(\d{1,3})\s*[.)!]?\s*$")
 
 ACK = "Checking UT's transfer database and the live schedule..."
 HELP = (
@@ -158,9 +155,12 @@ class TransferPal:
 
     def _parse(self, chat: ChatState, text: str) -> Intent:
         today = self.today()
-        # Any bare number while a list is open is a pick, so "0" or "10" gets "Reply 1-3".
-        if chat.stage == "awaiting_choice" and (m := PICK_RE.match(text)):
-            return Intent(kind="choose", choice=int(m.group(1)), term=chat.intent.term if chat.intent else "")
+        # Any bare pick while a list is open ("2", "two", "the second one", "option 3", even "0"
+        # or "10") goes to _choose, so out-of-range numbers get "Reply 1-3" instead of HELP.
+        if chat.stage == "awaiting_choice" and (n := parse_choice(text)) is not None:
+            if n == -1:
+                n = len(chat.shown)
+            return Intent(kind="choose", choice=n, term=chat.intent.term if chat.intent else "")
         return self.parser.parse(text, today)
 
     # --- handlers ----------------------------------------------------------------------------
@@ -169,6 +169,12 @@ class TransferPal:
         self.messenger.send(chat.chat_id, text)
 
     def _help(self, chat: ChatState, intent: Intent) -> None:
+        if chat.stage == "awaiting_choice" and chat.shown:
+            # The list is still open; say so instead of the generic intro.
+            n = len(chat.shown)
+            pick = "Reply 1" if n == 1 else f"Reply 1-{n}"
+            self._send(chat, f"{pick} to pick from my list, or text a new request.")
+            return
         self._send(chat, HELP)
 
     def _find(self, chat: ChatState, intent: Intent) -> None:
@@ -246,6 +252,14 @@ class TransferPal:
         self._send(chat, text)
 
     def _choose(self, chat: ChatState, intent: Intent) -> None:
+        if chat.stage == "planned" and chat.plan_id:
+            # A double-tapped or late pick after the list closed.
+            self._send(
+                chat,
+                "You already picked from that list, and it's in your plan. Text me another UT credit "
+                "to add one, or \"what's left?\".",
+            )
+            return
         if chat.stage != "awaiting_choice" or not chat.shown or not chat.intent:
             self._send(chat, "Tell me which UT credit you need first, then pick from my list.")
             return
