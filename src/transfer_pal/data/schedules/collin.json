@@ -1,0 +1,43 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented sections. price_usd is an illustrative tuition+fees figure for one 3-credit course; not a real quote.",
+  "college_key": "collin",
+  "sections": [
+    {
+      "crn": "70101",
+      "course": "ENGL 2322",
+      "title": "British Literature I",
+      "modality": "online",
+      "seats_open": 4,
+      "price_usd": 189,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "70102",
+      "course": "ENGL 2327",
+      "title": "American Literature I",
+      "modality": "online",
+      "seats_open": 0,
+      "price_usd": 189,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "70103",
+      "course": "GOVT 2305",
+      "title": "Federal Government",
+      "modality": "online",
+      "seats_open": 30,
+      "price_usd": 189,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "70104",
+      "course": "HIST 1301",
+      "title": "United States History I",
+      "modality": "hybrid",
+      "seats_open": 8,
+      "price_usd": 189,
+      "term": "Spring 2027"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented for the Transfer Pal demo. These are NOT real UT Austin transfer equivalencies. Always confirm in UT's Automated Transfer Equivalency (ATE) database.",
+  "institution_key": "nova",
+  "institution": "Northern Virginia Community College",
+  "equivalencies": [
+    {
+      "course": "ENG 111",
+      "title": "College Composition I",
+      "ut_course": "RHE 306",
+      "ut_title": "Rhetoric and Writing",
+      "ut_core": [
+        "010"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ENG 241",
+      "title": "Survey of American Literature I",
+      "ut_course": "E 316M",
+      "ut_title": "American Literature",
+      "ut_core": [
+        "040"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HIS 121",
+      "title": "United States History I",
+      "ut_course": "HIS 315K",
+      "ut_title": "The United States, 1492-1865",
+      "ut_core": [
+        "060"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "PSY 200",
+      "title": "Principles of Psychology",
+      "ut_course": "PSY 301",
+      "ut_title": "Introduction to Psychology",
+      "ut_core": [
+        "080"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HUM 100",
+      "title": "Survey of the Humanities",
+      "ut_course": null,
+      "ut_title": null,
+      "ut_core": [],
+      "status": "no_equivalent"
+    }
+  ]
+}

@@ -1,0 +1,277 @@
+"""The conversation engine."""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from datetime import date, datetime, timezone
+from typing import Callable
+
+from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
+from .catalog import colleges, core_display, get_college
+from .linq import ContactLimitExceeded, MessagingAdapter
+from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
+from .parsing import CHOICE_RE, LlmParser
+from .plan import PlanPageBuilder, coverage_summary
+from .ranking import sort_options, top_choices
+from .schedules import ScheduleAdapter
+from .search import find_options
+from .store import StateStore
+
+log = logging.getLogger(__name__)
+
+ACK = "Checking UT's transfer database and the live schedule..."
+HELP = (
+    "Hey, I'm Transfer Pal. Text me the UT credit you need and I'll find the cheapest class "
+    "that ATE says transfers. Try: \"need a humanities credit for UT, fully online at Dallas "
+    "College this spring, cheapest\" or \"does HIST 1301 at Lone Star count at UT?\""
+)
+
+
+def _price(o: Option) -> str:
+    return f", ${o.price_usd:,.0f}" if o.price_usd is not None else ""
+
+
+def format_option(i: int, o: Option) -> str:
+    if o.has_live_data:
+        modality = MODALITY_LABELS.get(o.modality or "", o.modality or "")
+        return (
+            f"{i}) {o.course} {o.title} @ {o.college_name}: ${o.price_usd:,.0f}, {modality}, "
+            f"{o.seats_open} seats open → UT {o.ut_course}"
+        )
+    return f"{i}) {o.course} {o.title} @ {o.college_name} → UT {o.ut_course} (no live seats/price; see class search)"
+
+
+def target_label(intent: Intent) -> str:
+    if intent.ut_course:
+        return intent.ut_course
+    return f"core {core_display(intent.ut_core_area or '')}"
+
+
+class TransferPal:
+    def __init__(
+        self,
+        store: StateStore,
+        messenger: MessagingAdapter,
+        parser: LlmParser,
+        ate: AteAdapter,
+        schedules: dict[str, ScheduleAdapter],
+        plan_builder: PlanPageBuilder,
+        today: Callable[[], date] = date.today,
+        new_id: Callable[[], str] = lambda: secrets.token_urlsafe(9),
+    ) -> None:
+        self.store = store
+        self.messenger = messenger
+        self.parser = parser
+        self.ate = ate
+        self.schedules = schedules
+        self.plan_builder = plan_builder
+        self.today = today
+        self.new_id = new_id
+
+    # --- entry points ------------------------------------------------------------------------
+
+    def handle_inbound(self, chat_id: str, sender: str, text: str) -> bool:
+        """Process one inbound text. Returns False if the sandbox rules made us ignore it."""
+        try:
+            self.messenger.receive(chat_id, sender)
+        except ContactLimitExceeded:
+            log.warning("ignoring text: Linq sandbox contact limit reached")
+            return False
+
+        chat = self.store.get_chat(chat_id) or ChatState(chat_id=chat_id, contact=sender)
+        intent = self._parse(chat, text)
+        handler = {
+            "find": self._find,
+            "counts": self._counts,
+            "choose": self._choose,
+            "status": self._status,
+        }.get(intent.kind, self._help)
+        handler(chat, intent)
+        self.store.save_chat(chat)
+        return True
+
+    def handle_plan_event(self, plan_id: str, event: PlanEvent) -> list[PlanChange]:
+        """A section filled or ATE changed: re-solve the plan and text the student."""
+        plan = self.store.get_plan(plan_id)
+        if plan is None:
+            raise KeyError(plan_id)
+        changes = self.plan_builder.apply_event(plan, event)
+        if not changes:
+            return []
+        url = self.plan_builder.publish(plan)
+        self.store.save_plan(plan)
+        for c in changes:
+            if c.new:
+                n = c.new
+                text = (
+                    f"Heads up: {c.old.course} @ {c.old.college_name} is out ({c.reason}). "
+                    f"Re-solved your plan: now {n.course} {n.title} @ {n.college_name}{_price(n)} "
+                    f"→ UT {n.ut_course}. Updated plan: {url}"
+                )
+            else:
+                text = (
+                    f"Heads up: {c.old.course} @ {c.old.college_name} is out ({c.reason}), and nothing "
+                    f"else on my list covers {c.requirement}. Text me to search again. Plan: {url}"
+                )
+            self.messenger.send(plan.chat_id, text)
+        return changes
+
+    # --- parsing -----------------------------------------------------------------------------
+
+    def _parse(self, chat: ChatState, text: str) -> Intent:
+        today = self.today()
+        if chat.stage == "awaiting_choice" and (m := CHOICE_RE.match(text.strip().lower())):
+            return Intent(kind="choose", choice=int(m.group(1)), term=chat.intent.term if chat.intent else "")
+        return self.parser.parse(text, today)
+
+    # --- handlers ----------------------------------------------------------------------------
+
+    def _send(self, chat: ChatState, text: str) -> None:
+        self.messenger.send(chat.chat_id, text)
+
+    def _help(self, chat: ChatState, intent: Intent) -> None:
+        self._send(chat, HELP)
+
+    def _find(self, chat: ChatState, intent: Intent) -> None:
+        self._send(chat, ACK)
+        if intent.college_name and not intent.college:
+            self._send(chat, self._unknown_college(intent.college_name))
+            return
+
+        result = find_options(intent, self.ate, self.schedules)
+        candidates = sort_options(result.options)
+        shown = top_choices(candidates, 3)
+        where = intent.college_name or "the 4 demo colleges"
+        modality = MODALITY_LABELS[intent.modality]
+        if not shown:
+            lines = [
+                f"ATE says nothing at {where} covers UT {target_label(intent)} with open seats for "
+                f"{intent.term} ({modality}) in my data (sample data). Source: {self.ate.source_url}",
+                *result.errors,
+                "Try another format or term?",
+            ]
+            self._send(chat, "\n".join(lines))
+            chat.stage = "idle"
+            return
+
+        chat.stage = "awaiting_choice"
+        chat.intent = intent
+        chat.candidates = candidates
+        chat.shown = shown
+        lines = [
+            f"ATE says these count for UT {target_label(intent)} (sample data). Source: {self.ate.source_url}",
+            f"{intent.term}, {modality}, cheapest first:",
+            *(format_option(i, o) for i, o in enumerate(shown, 1)),
+        ]
+        for college in result.no_live_schedule:
+            lines.append(f"I can't see live seats/prices for {college.name}. Check: {college.class_search_url}")
+        lines.extend(result.errors)
+        lines.append("Reply 1" if len(shown) == 1 else f"Reply 1-{len(shown)}")
+        self._send(chat, "\n".join(lines))
+
+    def _counts(self, chat: ChatState, intent: Intent) -> None:
+        self._send(chat, ACK)
+        course = intent.course or ""
+        if intent.college_name and not intent.college:
+            self._send(chat, self._unknown_college(intent.college_name))
+            return
+        college = get_college(intent.college)
+        if college is None:
+            self._send(chat, f"Which college is {course} at? e.g. \"does {course} at ACC count at UT?\"")
+            return
+        try:
+            row = find_course(self.ate.lookup(college.key), course)
+        except (UnknownInstitution, AteUnavailable):
+            self._send(chat, f"I couldn't reach ATE for {college.name} just now, so I won't guess. Try again soon.")
+            return
+        src = self.ate.source_url
+        if row is None:
+            text = (
+                f"ATE has no row for {course} at {college.name} in what I can see, so I won't guess. "
+                f"Check ATE: {src}"
+            )
+        elif row.status == "no_equivalent" or not row.ut_course:
+            text = f"ATE says {row.course} at {college.name} has no UT equivalent (sample data). Source: {src}"
+        else:
+            core = ", ".join(core_display(c) for c in row.ut_core)
+            covers = f"which covers UT core {core}" if core else "but not toward a UT core area"
+            ut_title = f" ({row.ut_title})" if row.ut_title else ""
+            text = (
+                f"ATE says {row.course} {row.title} at {college.name} counts as UT {row.ut_course}"
+                f"{ut_title}, {covers} (sample data). Source: {src}"
+            )
+            if row.note:
+                text += f"\nNote: {row.note}"
+            if not college.live_schedule:
+                text += f"\nSeats and prices: {college.class_search_url}"
+        self._send(chat, text)
+
+    def _choose(self, chat: ChatState, intent: Intent) -> None:
+        if chat.stage != "awaiting_choice" or not chat.shown or not chat.intent:
+            self._send(chat, "Tell me which UT credit you need first, then pick from my list.")
+            return
+        n = intent.choice or 0
+        if not 1 <= n <= len(chat.shown):
+            self._send(chat, f"Reply 1-{len(chat.shown)}")
+            return
+        picked = chat.shown[n - 1]
+        ask = chat.intent
+
+        plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None
+        if plan is None:
+            plan = Plan(
+                id=self.new_id(),
+                chat_id=chat.chat_id,
+                term=ask.term,
+                modality=ask.modality,
+                created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+        code = ask.ut_course or ask.ut_core_area or ""
+        req = Requirement(
+            code=code,
+            kind="course" if ask.ut_course else "core",
+            label=f"UT {ask.ut_course}" if ask.ut_course else core_display(code),
+            chosen=picked,
+            alternatives=[o for o in chat.candidates if o.key != picked.key],
+        )
+        plan.requirements = [r for r in plan.requirements if r.code != code] + [req]
+        plan.history.append(f"Picked {picked.course} @ {picked.college_name} for {req.label}")
+        url = self.plan_builder.publish(plan)
+        self.store.save_plan(plan)
+
+        chat.plan_id = plan.id
+        chat.stage = "planned"
+        chat.shown = []
+        chat.candidates = []
+
+        covered, missing = coverage_summary(plan)
+        confirm = [
+            f"Locked in #{n}: {picked.course} {picked.title} @ {picked.college_name}{_price(picked)}. "
+            f"ATE says it counts as UT {picked.ut_course} (sample data).",
+            f"Covers: {', '.join(covered) if covered else 'no UT core areas yet'}.",
+            f"Still missing: {', '.join(missing) if missing else 'nothing, core is covered'}.",
+        ]
+        self._send(chat, "\n".join(confirm))
+        # Plan link goes in a separate follow-up message.
+        self._send(chat, f"Your plan (shareable, no login): {url}")
+
+    def _status(self, chat: ChatState, intent: Intent) -> None:
+        plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None
+        if plan is None:
+            self._send(chat, "No plan yet. Text me the UT credit you need to start one.")
+            return
+        covered, missing = coverage_summary(plan)
+        self._send(
+            chat,
+            f"Covered: {', '.join(covered) or 'nothing yet'}.\nStill missing: {', '.join(missing) or 'nothing'}.",
+        )
+        self._send(chat, f"Plan: {self.plan_builder.publish(plan)}")
+
+    @staticmethod
+    def _unknown_college(name: str) -> str:
+        known = ", ".join(c.name for c in colleges().values())
+        return (
+            f"I don't have ATE results for {name} yet, so I won't guess. "
+            f"Schools I can check right now: {known}."
+        )

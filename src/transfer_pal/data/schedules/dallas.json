@@ -1,0 +1,88 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented sections. price_usd is an illustrative tuition+fees figure for one 3-credit course; not a real quote.",
+  "college_key": "dallas",
+  "sections": [
+    {
+      "crn": "21001",
+      "course": "ENGL 2322",
+      "title": "British Literature I",
+      "modality": "online",
+      "seats_open": 14,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21002",
+      "course": "ENGL 2327",
+      "title": "American Literature I",
+      "modality": "online",
+      "seats_open": 6,
+      "price_usd": 251,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21003",
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "modality": "online",
+      "seats_open": 0,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21004",
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "modality": "online",
+      "seats_open": 2,
+      "price_usd": 262,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21005",
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "modality": "in_person",
+      "seats_open": 18,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21006",
+      "course": "HUMA 1301",
+      "title": "Introduction to the Humanities",
+      "modality": "online",
+      "seats_open": 25,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21007",
+      "course": "PHIL 1301",
+      "title": "Introduction to Philosophy",
+      "modality": "online",
+      "seats_open": 22,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21008",
+      "course": "GOVT 2305",
+      "title": "Federal Government",
+      "modality": "online",
+      "seats_open": 30,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "21009",
+      "course": "HIST 1301",
+      "title": "United States History I",
+      "modality": "online",
+      "seats_open": 12,
+      "price_usd": 237,
+      "term": "Spring 2027"
+    }
+  ]
+}

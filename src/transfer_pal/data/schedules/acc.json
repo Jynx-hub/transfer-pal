@@ -1,0 +1,61 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented sections. price_usd is an illustrative tuition+fees figure for one 3-credit course; not a real quote.",
+  "college_key": "acc",
+  "sections": [
+    {
+      "crn": "44101",
+      "course": "ENGL 2322",
+      "title": "British Literature I",
+      "modality": "online",
+      "seats_open": 20,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "44102",
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "modality": "online",
+      "seats_open": 9,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "44103",
+      "course": "ENGL 2327",
+      "title": "American Literature I",
+      "modality": "in_person",
+      "seats_open": 15,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "44104",
+      "course": "GOVT 2305",
+      "title": "Federal Government",
+      "modality": "online",
+      "seats_open": 28,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "44105",
+      "course": "HIST 1301",
+      "title": "United States History I",
+      "modality": "online",
+      "seats_open": 16,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "44106",
+      "course": "PSYC 2301",
+      "title": "General Psychology",
+      "modality": "online",
+      "seats_open": 11,
+      "price_usd": 213,
+      "term": "Spring 2027"
+    }
+  ]
+}

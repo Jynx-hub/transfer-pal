@@ -1,0 +1,21 @@
+{
+  "_notice": "UT Austin core curriculum areas used by the requirement tracker. 090 (First-Year Signature Course) must be taken at UT, so it is not tracked here. Keywords drive the rule-based parser.",
+  "areas": [
+    {"code": "010", "label": "English Composition", "required_courses": 1,
+     "keywords": ["english composition", "english comp", "freshman comp", "composition", "rhetoric", "writing"]},
+    {"code": "020", "label": "Mathematics", "required_courses": 1,
+     "keywords": ["mathematics", "math", "calculus", "algebra", "statistics"]},
+    {"code": "030", "label": "Natural Science & Technology I", "required_courses": 1,
+     "keywords": ["natural science", "lab science", "science", "biology", "chemistry", "physics"]},
+    {"code": "040", "label": "Humanities", "required_courses": 1,
+     "keywords": ["humanities", "humanity", "literature", "lit"]},
+    {"code": "050", "label": "Visual & Performing Arts", "required_courses": 1,
+     "keywords": ["visual and performing arts", "visual & performing arts", "performing arts", "fine arts", "creative arts", "art history", "arts", "art"]},
+    {"code": "060", "label": "U.S. History", "required_courses": 2,
+     "keywords": ["american history", "u.s. history", "us history", "history"]},
+    {"code": "070", "label": "American & Texas Government", "required_courses": 2,
+     "keywords": ["american government", "texas government", "political science", "poli sci", "government", "gov"]},
+    {"code": "080", "label": "Social & Behavioral Sciences", "required_courses": 1,
+     "keywords": ["social and behavioral", "social & behavioral", "social science", "behavioral", "psychology", "sociology", "economics", "social"]}
+  ]
+}

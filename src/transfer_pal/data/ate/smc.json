@@ -1,0 +1,74 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented for the Transfer Pal demo. These are NOT real UT Austin transfer equivalencies. Always confirm in UT's Automated Transfer Equivalency (ATE) database.",
+  "institution_key": "smc",
+  "institution": "Santa Monica College",
+  "equivalencies": [
+    {
+      "course": "ENGL 1",
+      "title": "Reading and Composition 1",
+      "ut_course": "RHE 306",
+      "ut_title": "Rhetoric and Writing",
+      "ut_core": [
+        "010"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ENGL 6",
+      "title": "American Literature I",
+      "ut_course": "E 316M",
+      "ut_title": "American Literature",
+      "ut_core": [
+        "040"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "PHIL 1",
+      "title": "Introduction to Philosophy",
+      "ut_course": "PHL 301",
+      "ut_title": "Introduction to Philosophy",
+      "ut_core": [],
+      "status": "equivalent",
+      "note": "Counts as UT credit but not toward a core area."
+    },
+    {
+      "course": "HIST 11",
+      "title": "History of the United States I",
+      "ut_course": "HIS 315K",
+      "ut_title": "The United States, 1492-1865",
+      "ut_core": [
+        "060"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "POLSC 1",
+      "title": "National and California Government",
+      "ut_course": "GOV 310L",
+      "ut_title": "American Government",
+      "ut_core": [],
+      "status": "equivalent",
+      "note": "Texas-government component not satisfied; does not count toward 070."
+    },
+    {
+      "course": "PSYCH 1",
+      "title": "General Psychology",
+      "ut_course": "PSY 301",
+      "ut_title": "Introduction to Psychology",
+      "ut_core": [
+        "080"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HUM 26",
+      "title": "Arts and Ideas",
+      "ut_course": null,
+      "ut_title": null,
+      "ut_core": [],
+      "status": "no_equivalent"
+    }
+  ]
+}

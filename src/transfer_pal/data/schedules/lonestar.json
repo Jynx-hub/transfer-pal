@@ -1,0 +1,43 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented sections. price_usd is an illustrative tuition+fees figure for one 3-credit course; not a real quote.",
+  "college_key": "lonestar",
+  "sections": [
+    {
+      "crn": "90101",
+      "course": "ENGL 2327",
+      "title": "American Literature I",
+      "modality": "online",
+      "seats_open": 17,
+      "price_usd": 198,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "90102",
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "modality": "online",
+      "seats_open": 11,
+      "price_usd": 198,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "90103",
+      "course": "ENGL 2322",
+      "title": "British Literature I",
+      "modality": "in_person",
+      "seats_open": 13,
+      "price_usd": 198,
+      "term": "Spring 2027"
+    },
+    {
+      "crn": "90104",
+      "course": "GOVT 2305",
+      "title": "Federal Government",
+      "modality": "online",
+      "seats_open": 21,
+      "price_usd": 198,
+      "term": "Spring 2027"
+    }
+  ]
+}

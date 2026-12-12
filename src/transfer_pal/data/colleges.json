@@ -1,0 +1,68 @@
+{
+  "_notice": "College directory for the demo. class_search_url values are public class-search entry points; verify before launch.",
+  "colleges": [
+    {
+      "key": "dallas",
+      "name": "Dallas College",
+      "aliases": ["dallas college", "dcccd", "dallas county community college", "dallas cc"],
+      "state": "TX",
+      "live_schedule": true,
+      "schedule_via": "luxor",
+      "class_search_url": "https://www.dallascollege.edu/courses/"
+    },
+    {
+      "key": "acc",
+      "name": "Austin Community College",
+      "aliases": ["austin community college", "acc", "austin cc"],
+      "state": "TX",
+      "live_schedule": true,
+      "schedule_via": "fixture",
+      "class_search_url": "https://www.austincc.edu/class-schedule"
+    },
+    {
+      "key": "collin",
+      "name": "Collin College",
+      "aliases": ["collin college", "collin"],
+      "state": "TX",
+      "live_schedule": true,
+      "schedule_via": "fixture",
+      "class_search_url": "https://www.collin.edu/schedule/"
+    },
+    {
+      "key": "lonestar",
+      "name": "Lone Star College",
+      "aliases": ["lone star college", "lone star", "lsc"],
+      "state": "TX",
+      "live_schedule": true,
+      "schedule_via": "fixture",
+      "class_search_url": "https://www.lonestar.edu/class-schedule.htm"
+    },
+    {
+      "key": "smc",
+      "name": "Santa Monica College",
+      "aliases": ["santa monica college", "santa monica", "smc"],
+      "state": "CA",
+      "live_schedule": false,
+      "schedule_via": null,
+      "class_search_url": "https://www.smc.edu/academics/classes/"
+    },
+    {
+      "key": "nova",
+      "name": "Northern Virginia Community College",
+      "aliases": ["northern virginia community college", "northern virginia", "nova", "nvcc"],
+      "state": "VA",
+      "live_schedule": false,
+      "schedule_via": null,
+      "class_search_url": "https://www.nvcc.edu/academics/schedule.html"
+    },
+    {
+      "key": "valencia",
+      "name": "Valencia College",
+      "aliases": ["valencia college", "valencia"],
+      "state": "FL",
+      "live_schedule": false,
+      "schedule_via": null,
+      "class_search_url": "https://valenciacollege.edu/academics/courses/"
+    }
+  ]
+}

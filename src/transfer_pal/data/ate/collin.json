@@ -1,0 +1,145 @@
+{
+  "SAMPLE_DATA": true,
+  "notice": "SAMPLE DATA - invented for the Transfer Pal demo. These are NOT real UT Austin transfer equivalencies. Always confirm in UT's Automated Transfer Equivalency (ATE) database.",
+  "institution_key": "collin",
+  "institution": "Collin College",
+  "equivalencies": [
+    {
+      "course": "ENGL 1301",
+      "title": "Composition I",
+      "ut_course": "RHE 306",
+      "ut_title": "Rhetoric and Writing",
+      "ut_core": [
+        "010"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ENGL 2322",
+      "title": "British Literature I",
+      "ut_course": "E 316L",
+      "ut_title": "British Literature",
+      "ut_core": [
+        "040"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ENGL 2327",
+      "title": "American Literature I",
+      "ut_course": "E 316M",
+      "ut_title": "American Literature",
+      "ut_core": [
+        "040"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ENGL 2332",
+      "title": "World Literature I",
+      "ut_course": "E 316N",
+      "ut_title": "World Literature",
+      "ut_core": [
+        "040"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HUMA 1301",
+      "title": "Introduction to the Humanities",
+      "ut_course": null,
+      "ut_title": null,
+      "ut_core": [],
+      "status": "no_equivalent"
+    },
+    {
+      "course": "PHIL 1301",
+      "title": "Introduction to Philosophy",
+      "ut_course": "PHL 301",
+      "ut_title": "Introduction to Philosophy",
+      "ut_core": [],
+      "status": "equivalent",
+      "note": "Counts as UT credit but not toward a core area."
+    },
+    {
+      "course": "MATH 2413",
+      "title": "Calculus I",
+      "ut_course": "M 408K",
+      "ut_title": "Differential Calculus",
+      "ut_core": [
+        "020"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "BIOL 1406",
+      "title": "Biology for Science Majors I",
+      "ut_course": "BIO 311C",
+      "ut_title": "Introductory Biology I",
+      "ut_core": [
+        "030"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "ARTS 1303",
+      "title": "Art History I",
+      "ut_course": "ARH 301",
+      "ut_title": "Introduction to the Visual Arts",
+      "ut_core": [
+        "050"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HIST 1301",
+      "title": "United States History I",
+      "ut_course": "HIS 315K",
+      "ut_title": "The United States, 1492-1865",
+      "ut_core": [
+        "060"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "HIST 1302",
+      "title": "United States History II",
+      "ut_course": "HIS 315L",
+      "ut_title": "The United States since 1865",
+      "ut_core": [
+        "060"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "GOVT 2305",
+      "title": "Federal Government",
+      "ut_course": "GOV 310L",
+      "ut_title": "American Government",
+      "ut_core": [
+        "070"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "GOVT 2306",
+      "title": "Texas Government",
+      "ut_course": "GOV 312L",
+      "ut_title": "Issues and Policies in American Government",
+      "ut_core": [
+        "070"
+      ],
+      "status": "equivalent"
+    },
+    {
+      "course": "PSYC 2301",
+      "title": "General Psychology",
+      "ut_course": "PSY 301",
+      "ut_title": "Introduction to Psychology",
+      "ut_core": [
+        "080"
+      ],
+      "status": "equivalent"
+    }
+  ]
+}
