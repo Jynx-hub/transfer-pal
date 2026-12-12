@@ -18,7 +18,7 @@ demo: setup
 	TRANSFER_PAL_MODE=mock $(PY) -m transfer_pal.demo
 
 run: setup
-	$(PY) -m uvicorn transfer_pal.app:app --reload --port $(PORT)
+	PORT=$(PORT) $(PY) -m uvicorn transfer_pal.app:app --reload --port $(PORT)
 
 chat: setup
 	$(PY) -m transfer_pal.cli

@@ -20,6 +20,15 @@ def _int(value: str, default: int) -> int:
         return default
 
 
+def _base_url(public: str, port: str) -> str:
+    """PUBLIC_BASE_URL wins; otherwise links follow the local port (`make run PORT=9000`)."""
+    if not public:
+        return f"http://localhost:{port if port.isdigit() else '8000'}"
+    if "://" not in public:
+        public = "https://" + public  # "pal.example.com" -> a clickable link
+    return public.rstrip("/")
+
+
 @dataclass(frozen=True)
 class Settings:
     mode: str = "mock"  # "mock" | "real"
@@ -52,7 +61,7 @@ class Settings:
 
         return cls(
             mode=get("TRANSFER_PAL_MODE", "mock").lower(),
-            public_base_url=get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/"),
+            public_base_url=_base_url(get("PUBLIC_BASE_URL"), get("PORT", "8000")),
             db_path=get("TRANSFER_PAL_DB", ":memory:"),
             ate_source_url=get("ATE_SOURCE_URL", DEFAULT_ATE_SOURCE_URL),
             max_text_chars=_int(get("MAX_TEXT_CHARS"), 1000),

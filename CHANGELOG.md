@@ -68,3 +68,9 @@ should not count as progress made during the week:
 - Texts over `MAX_TEXT_CHARS` (default 1000) get a friendly "That's a long one! Keep it under …"
   reply with an example, and are never parsed, so a wall of text can't reach a metered LLM parser.
 - Tests: `tests/test_limits.py` (+2).
+
+### Port-aware plan links (review B10)
+- With no `PUBLIC_BASE_URL`, plan links use `http://localhost:$PORT`, so `make run PORT=9000` links
+  to :9000 (the Makefile now passes `PORT` through). `PUBLIC_BASE_URL` always wins; a bare host
+  like `pal.example.com` becomes `https://pal.example.com`.
+- Tests: +1 in `tests/test_limits.py`.
