@@ -12,3 +12,5 @@ dist/
 build/
 .review-prompt.txt
 review.log
+.build2-prompt.txt
+build2.log
