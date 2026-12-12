@@ -106,6 +106,16 @@ def parse_choice(text: str) -> int | None:
     return NUMBER_WORDS[token]
 
 
+CONFIRM_RE = re.compile(
+    r"^\s*(all|all of them|both|yes|yeah|yep|yup|ok|okay|sure|sounds good|do it|"
+    r"lock (?:them|it|all)(?: in)?|add (?:them|all|both)(?: of them)?|take (?:them|all|both))\s*[.!]*\s*$"
+)
+
+
+def is_confirm(text: str) -> bool:
+    return CONFIRM_RE.match(text.lower()) is not None
+
+
 # --- rule-based parser ------------------------------------------------------------------------
 
 CHOICE_RE = re.compile(r"^\s*#?\s*([1-9])\s*[.)!]?\s*$")
@@ -146,13 +156,30 @@ def _fuzzy_core_area(lower: str) -> str | None:
     return best[1] if best else None
 
 
-def detect_core_area(lower: str) -> str | None:
-    if m := re.search(r"\b0(10|20|30|40|50|60|70|80)\b", lower):
-        return "0" + m.group(1)
+def detect_core_areas(lower: str) -> list[str]:
+    """Every core area named in the text, in order of appearance ("gov and history" -> 070, 060).
+
+    Longest keywords match first and their span is masked, so "u.s. history" doesn't also count
+    as "history" and "political science" doesn't also count as "science"."""
+    found: list[tuple[int, str]] = [
+        (m.start(), "0" + m.group(1)) for m in re.finditer(r"\b0(10|20|30|40|50|60|70|80)\b", lower)
+    ]
+    masked = lower
     for kw, code in _keyword_table():
-        if re.search(rf"\b{re.escape(kw)}\b", lower):
-            return code
-    return _fuzzy_core_area(lower)
+        for m in re.finditer(rf"\b{re.escape(kw)}\b", masked):
+            found.append((m.start(), code))
+        masked = re.sub(rf"\b{re.escape(kw)}\b", lambda m: " " * len(m.group(0)), masked)
+    out: list[str] = []
+    for _, code in sorted(found):
+        if code not in out:
+            out.append(code)
+    return out
+
+
+def detect_core_area(lower: str) -> str | None:
+    """The first core area named in the text, falling back to a typo match."""
+    areas = detect_core_areas(lower)
+    return areas[0] if areas else _fuzzy_core_area(lower)
 
 
 def detect_modality(lower: str) -> str:
@@ -200,8 +227,9 @@ class RuleBasedParser:
                 return Intent(kind="counts", course=course, **base)
 
         area = None if ut_course else detect_core_area(lower)
+        extra = [] if ut_course else [a for a in detect_core_areas(lower) if a != area]
         if ut_course or area:
-            return Intent(kind="find", ut_core_area=area, ut_course=ut_course, **base)
+            return Intent(kind="find", ut_core_area=area, ut_course=ut_course, extra_areas=extra, **base)
         if STATUS_RE.search(lower):
             return Intent(kind="status", term=term)
         return Intent(kind="help", term=term)

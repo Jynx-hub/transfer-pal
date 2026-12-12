@@ -94,3 +94,15 @@ should not count as progress made during the week:
   covers UT core … in my data (sample data), so I won't guess" instead of "…with open seats…",
   which implied a schedule we don't have. Live colleges keep the seat wording.
 - Tests: +2 in `tests/test_picks.py`.
+
+### Multi-requirement asks as one plan (TASKS Day 5)
+- "gov and history, online, cheapest" now finds the cheapest option for **each** area and offers
+  them together: `1) American & Texas Government (070): GOVT 2305 … $189 … 2) U.S. History (060): …
+  Reply "all" to add both to your plan, or 1-2 to see more choices for that one.`
+- "all" / "both" / "yes" / "lock them in" adds every row to one plan (each row keeps its
+  alternatives, so re-solve still works). A number opens the normal 1-3 list for that one area.
+- Areas with nothing open are listed as "nothing with open seats in my data", never invented.
+- The parser finds every named core area in order of appearance (longest keywords masked first, so
+  "art history" stays one area). A specific UT course still wins over area keywords.
+- Plan-building code is shared between single picks and bundles (`_plan_for`, `_save_requirements`).
+- Tests: `tests/test_multi.py` (+21).

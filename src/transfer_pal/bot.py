@@ -12,7 +12,7 @@ from .ate import AteAdapter, AteUnavailable, UnknownInstitution, find_course
 from .catalog import colleges, core_areas, core_display, get_college
 from .linq import ContactLimitExceeded, MessagingAdapter
 from .models import MODALITY_LABELS, ChatState, Intent, Option, Plan, PlanChange, PlanEvent, Requirement
-from .parsing import LlmParser, parse_choice
+from .parsing import LlmParser, is_confirm, parse_choice
 from .plan import PlanPageBuilder, coverage_summary
 from .ranking import sort_options, top_choices
 from .schedules import ScheduleAdapter
@@ -126,6 +126,7 @@ class TransferPal:
             "find": self._find,
             "counts": self._counts,
             "choose": self._choose,
+            "confirm": self._confirm,
             "status": self._status,
         }.get(intent.kind, self._help)
         handler(chat, intent)
@@ -168,10 +169,13 @@ class TransferPal:
         today = self.today()
         # Any bare pick while a list is open ("2", "two", "the second one", "option 3", even "0"
         # or "10") goes to _choose, so out-of-range numbers get "Reply 1-3" instead of HELP.
-        if chat.stage == "awaiting_choice" and (n := parse_choice(text)) is not None:
+        term = chat.intent.term if chat.intent else ""
+        if chat.stage == "awaiting_bundle" and is_confirm(text):
+            return Intent(kind="confirm", term=term)
+        if chat.stage in ("awaiting_choice", "awaiting_bundle") and (n := parse_choice(text)) is not None:
             if n == -1:
-                n = len(chat.shown)
-            return Intent(kind="choose", choice=n, term=chat.intent.term if chat.intent else "")
+                n = len(chat.shown or chat.bundle)
+            return Intent(kind="choose", choice=n, term=term)
         return self.parser.parse(text, today)
 
     # --- handlers ----------------------------------------------------------------------------
@@ -180,6 +184,9 @@ class TransferPal:
         self.messenger.send(chat.chat_id, text)
 
     def _help(self, chat: ChatState, intent: Intent) -> None:
+        if chat.stage == "awaiting_bundle" and chat.bundle:
+            self._send(chat, self._bundle_prompt(len(chat.bundle)))
+            return
         if chat.stage == "awaiting_choice" and chat.shown:
             # The list is still open; say so instead of the generic intro.
             n = len(chat.shown)
@@ -188,10 +195,14 @@ class TransferPal:
             return
         self._send(chat, HELP)
 
-    def _find(self, chat: ChatState, intent: Intent) -> None:
-        self._send(chat, ACK)
+    def _find(self, chat: ChatState, intent: Intent, ack: bool = True) -> None:
+        if ack:
+            self._send(chat, ACK)
         if intent.college_name and not intent.college:
             self._send(chat, self._unknown_college(intent.college_name))
+            return
+        if intent.extra_areas and intent.ut_core_area:
+            self._find_bundle(chat, intent)
             return
 
         result = find_options(intent, self.ate, self.schedules)
@@ -225,6 +236,7 @@ class TransferPal:
         chat.intent = intent
         chat.candidates = candidates
         chat.shown = shown
+        chat.bundle = []
         lines = [
             f"ATE says these count for UT {target_label(intent)} (sample data). Source: {self.ate.source_url}",
             f"{intent.term}, {modality}, cheapest first:",
@@ -282,6 +294,9 @@ class TransferPal:
                 "to add one, or \"what's left?\".",
             )
             return
+        if chat.stage == "awaiting_bundle" and chat.bundle and chat.intent:
+            self._expand_bundle_row(chat, intent.choice or 0)
+            return
         if chat.stage != "awaiting_choice" or not chat.shown or not chat.intent:
             self._send(chat, "Tell me which UT credit you need first, then pick from my list.")
             return
@@ -292,15 +307,7 @@ class TransferPal:
         picked = chat.shown[n - 1]
         ask = chat.intent
 
-        plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None
-        if plan is None:
-            plan = Plan(
-                id=self.new_id(),
-                chat_id=chat.chat_id,
-                term=ask.term,
-                modality=ask.modality,
-                created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            )
+        plan = self._plan_for(chat, ask)
         code = ask.ut_course or ask.ut_core_area or ""
         req = Requirement(
             code=code,
@@ -309,19 +316,7 @@ class TransferPal:
             chosen=picked,
             alternatives=[o for o in chat.candidates if o.key != picked.key],
         )
-        slot = _slot_for(plan.requirements, code, picked.ut_course)
-        if slot is None:
-            plan.requirements.append(req)
-        else:
-            plan.requirements[slot] = req
-        plan.history.append(f"Picked {picked.course} @ {picked.college_name} for {req.label}")
-        url = self.plan_builder.publish(plan)
-        self.store.save_plan(plan)
-
-        chat.plan_id = plan.id
-        chat.stage = "planned"
-        chat.shown = []
-        chat.candidates = []
+        url = self._save_requirements(chat, plan, [req])
 
         covered, missing = coverage_summary(plan)
         confirm = [
@@ -333,6 +328,126 @@ class TransferPal:
         self._send(chat, "\n".join(confirm))
         # Plan link goes in a separate follow-up message.
         self._send(chat, f"Your plan (shareable, no login): {url}")
+
+    # --- multi-requirement asks ("gov and history, online, cheapest") --------------------------
+
+    @staticmethod
+    def _bundle_prompt(n: int) -> str:
+        them = "both" if n == 2 else f"all {n}"
+        return f"Reply \"all\" to add {them} to your plan, or 1-{n} to see more choices for that one."
+
+    def _find_bundle(self, chat: ChatState, intent: Intent) -> None:
+        """One cheapest option per requested area, offered together as one plan."""
+        areas = [intent.ut_core_area or "", *intent.extra_areas]
+        bundle: list[Requirement] = []
+        empty: list[str] = []
+        no_schedule: dict[str, object] = {}
+        errors: list[str] = []
+        for code in areas:
+            one = intent.model_copy(update={"ut_core_area": code, "extra_areas": []})
+            result = find_options(one, self.ate, self.schedules)
+            candidates = sort_options(result.options)
+            for college in result.no_live_schedule:
+                no_schedule[college.key] = college
+            errors.extend(e for e in result.errors if e not in errors)
+            if not candidates:
+                empty.append(core_display(code))
+                continue
+            bundle.append(
+                Requirement(
+                    code=code, kind="core", label=core_display(code),
+                    chosen=candidates[0], alternatives=candidates[1:],
+                )
+            )  # fmt: skip
+        modality = MODALITY_LABELS[intent.modality]
+        if not bundle:
+            where = intent.college_name or "the 4 demo colleges"
+            self._send(
+                chat,
+                f"ATE says nothing at {where} covers {', '.join(empty)} with open seats for {intent.term} "
+                f"({modality}) in my data (sample data). Source: {self.ate.source_url}\nTry another format or term?",
+            )
+            chat.stage = "idle"
+            return
+        chat.stage = "awaiting_bundle"
+        chat.intent = intent
+        chat.bundle = bundle
+        chat.shown, chat.candidates = [], []
+        lines = [
+            f"ATE says these count (sample data). Source: {self.ate.source_url}",
+            f"{intent.term}, {modality}, cheapest for each:",
+        ]
+        for i, req in enumerate(bundle, 1):
+            lines.append(f"{i}) {req.label}: " + format_option(i, req.chosen).split(") ", 1)[1])
+        for label in empty:
+            lines.append(f"{label}: nothing with open seats in my data")
+        for college in no_schedule.values():
+            lines.append(f"I can't see live seats/prices for {college.name}. Check: {college.class_search_url}")
+        lines.extend(errors)
+        lines.append(self._bundle_prompt(len(bundle)) if len(bundle) > 1 else "Reply \"all\" to add it, or 1 for more choices.")
+        self._send(chat, "\n".join(lines))
+
+    def _expand_bundle_row(self, chat: ChatState, n: int) -> None:
+        if not 1 <= n <= len(chat.bundle):
+            self._send(chat, self._bundle_prompt(len(chat.bundle)))
+            return
+        ask = (chat.intent or Intent()).model_copy(update={"ut_core_area": chat.bundle[n - 1].code, "extra_areas": []})
+        chat.bundle = []
+        self._find(chat, ask, ack=False)
+
+    def _confirm(self, chat: ChatState, intent: Intent) -> None:
+        if chat.stage != "awaiting_bundle" or not chat.bundle or not chat.intent:
+            self._help(chat, intent)
+            return
+        reqs = chat.bundle
+        plan = self._plan_for(chat, chat.intent)
+        url = self._save_requirements(chat, plan, reqs)
+        covered, missing = coverage_summary(plan)
+        picked = "; ".join(f"{r.chosen.course} @ {r.chosen.college_name}{_price(r.chosen)}" for r in reqs if r.chosen)
+        self._send(
+            chat,
+            "\n".join(
+                [
+                    f"Added {len(reqs)} to your plan: {picked}. ATE says each one counts (sample data).",
+                    f"Covers: {', '.join(covered) if covered else 'no UT core areas yet'}.",
+                    f"Still missing: {', '.join(missing) if missing else 'nothing, core is covered'}.",
+                ]
+            ),
+        )
+        self._send(chat, f"Your plan (shareable, no login): {url}")
+
+    # --- plan helpers ------------------------------------------------------------------------
+
+    def _plan_for(self, chat: ChatState, ask: Intent) -> Plan:
+        plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None
+        if plan is None:
+            plan = Plan(
+                id=self.new_id(),
+                chat_id=chat.chat_id,
+                term=ask.term,
+                modality=ask.modality,
+                created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            )
+        return plan
+
+    def _save_requirements(self, chat: ChatState, plan: Plan, reqs: list[Requirement]) -> str:
+        """Put picks into their slots, publish, save, and close the open list. Returns the URL."""
+        for req in reqs:
+            picked = req.chosen
+            if picked is None:
+                continue
+            slot = _slot_for(plan.requirements, req.code, picked.ut_course)
+            if slot is None:
+                plan.requirements.append(req)
+            else:
+                plan.requirements[slot] = req
+            plan.history.append(f"Picked {picked.course} @ {picked.college_name} for {req.label}")
+        url = self.plan_builder.publish(plan)
+        self.store.save_plan(plan)
+        chat.plan_id = plan.id
+        chat.stage = "planned"
+        chat.shown, chat.candidates, chat.bundle = [], [], []
+        return url
 
     def _status(self, chat: ChatState, intent: Intent) -> None:
         plan = self.store.get_plan(chat.plan_id) if chat.plan_id else None

@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 Modality = Literal["online", "in_person", "hybrid", "any"]
-IntentKind = Literal["find", "counts", "choose", "status", "help"]
+IntentKind = Literal["find", "counts", "choose", "confirm", "status", "help"]
 
 MODALITY_LABELS = {"online": "online", "in_person": "in person", "hybrid": "hybrid", "any": "any format"}
 
@@ -17,6 +17,7 @@ class Intent(BaseModel):
 
     kind: IntentKind = "find"
     ut_core_area: str | None = None  # e.g. "040"
+    extra_areas: list[str] = Field(default_factory=list)  # "gov and history" -> 070 + ["060"]
     ut_course: str | None = None  # e.g. "GOV 310L"
     college: str | None = None  # college key when recognized, e.g. "dallas"
     college_name: str | None = None  # display / raw name (may be unknown to us)
@@ -117,8 +118,9 @@ class PlanChange(BaseModel):
 class ChatState(BaseModel):
     chat_id: str
     contact: str
-    stage: Literal["idle", "awaiting_choice", "planned"] = "idle"
+    stage: Literal["idle", "awaiting_choice", "awaiting_bundle", "planned"] = "idle"
     intent: Intent | None = None
     candidates: list[Option] = Field(default_factory=list)  # every valid option, ranked
     shown: list[Option] = Field(default_factory=list)  # the 1-3 we texted
+    bundle: list[Requirement] = Field(default_factory=list)  # multi-area ask: cheapest per area
     plan_id: str | None = None
