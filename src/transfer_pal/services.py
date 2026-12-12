@@ -9,6 +9,7 @@ from typing import Callable
 from .ate import AteAdapter, FixtureAteAdapter, LuxorAteAdapter
 from .bot import TransferPal
 from .config import Settings
+from .limits import RateLimiter
 from .linq import LinqAdapter, LinqSandboxGuard, MessagingAdapter, MockAdapter, OutboundMessage
 from .luxor import LuxorBrowser, LuxorSandboxBrowser, MockLuxorBrowser
 from .parsing import LlmParser, build_parser
@@ -59,7 +60,11 @@ def build_services(
         mock=settings.is_mock,
     )
     parser = build_parser(settings)
-    bot_kwargs = {"today": today, "max_text_chars": settings.max_text_chars}
+    bot_kwargs = {
+        "today": today,
+        "max_text_chars": settings.max_text_chars,
+        "rate_limiter": RateLimiter(settings.rate_limit_per_10_min),
+    }
     if new_id:
         bot_kwargs["new_id"] = new_id
     bot = TransferPal(store, messenger, parser, ate, schedules, plan_builder, **bot_kwargs)

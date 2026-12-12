@@ -143,3 +143,10 @@ should not count as progress made during the week:
   (review: hrefs were escaped but not scheme-checked).
 - The landing page lists the new texts (multi-ask, "I already took…", "I live in Austin").
 - Tests: `tests/test_plan_page.py` (+5).
+
+### Per-contact rate limit (TASKS Day 6)
+- New `limits.RateLimiter`: sliding 10-minute window per contact, `RATE_LIMIT_PER_10_MIN` (default
+  20, 0 = off). The first text over the limit gets one "You're texting faster than I can look things
+  up…" reply; the rest are dropped silently and never reach the parser (or a metered model).
+  Inbound texts still count for the Linq sandbox rules.
+- Tests: `tests/test_rate_limit.py` (+3).

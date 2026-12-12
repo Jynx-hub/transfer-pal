@@ -39,6 +39,7 @@ class Settings:
     db_path: str = ":memory:"
     ate_source_url: str = DEFAULT_ATE_SOURCE_URL
     max_text_chars: int = 1000  # longer texts get a friendly "too long" reply and are not parsed
+    rate_limit_per_10_min: int = 20  # inbound texts per contact; 0 turns the limit off
 
     llm_base_url: str = ""
     llm_api_key: str = field(default="", repr=False)
@@ -68,6 +69,7 @@ class Settings:
             db_path=get("TRANSFER_PAL_DB", DEFAULT_DB_PATH),
             ate_source_url=get("ATE_SOURCE_URL", DEFAULT_ATE_SOURCE_URL),
             max_text_chars=_int(get("MAX_TEXT_CHARS"), 1000),
+            rate_limit_per_10_min=_int(get("RATE_LIMIT_PER_10_MIN"), 20),
             llm_base_url=get("LLM_BASE_URL").rstrip("/"),
             llm_api_key=get("LLM_API_KEY"),
             llm_model=get("LLM_MODEL"),
