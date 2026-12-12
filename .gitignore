@@ -10,3 +10,5 @@ build.log
 *.egg-info/
 dist/
 build/
+.review-prompt.txt
+review.log
