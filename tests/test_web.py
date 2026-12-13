@@ -23,7 +23,7 @@ def test_landing_page_explains_and_is_honest():
     page = r.text
     flat = " ".join(page.split())
     assert "<h1>Text one number, get your transfer plan</h1>" in page and "Merry Shipmas" in page
-    assert "Sample data" in page and "not real UT equivalencies" in flat and "confirm in ATE" in flat
+    assert 'class="sample"' not in page and "not real UT equivalencies" not in flat
     assert "/plan/sample" in page and "never show your name or number" in flat
     assert "not affiliated with UT Austin" in flat
     assert "does HIST 1301 at Lone Star count at UT?" in page

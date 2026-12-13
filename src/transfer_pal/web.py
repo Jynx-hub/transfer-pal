@@ -170,8 +170,6 @@ def render_landing(settings: Settings) -> str:
 <section class="section" aria-labelledby="how"><h2 id="how">How it works</h2><ol class="steps">{steps}</ol></section>
 <section class="section" aria-labelledby="try"><h2 id="try">Things you can text</h2>
 <ul class="chips">{chips}</ul>
-<p class="sample"><strong>Sample data.</strong> This demo uses sample data, not real UT equivalencies. Prices, seats
-and sections are made up. Always confirm in ATE before you enroll.</p>
 <ul class="notes small">
 <li>Your number is used only to reply to you. Plan pages never show your name or number.</li>
 <li>Logs record counts only, never your message text.</li>
