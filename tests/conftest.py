@@ -22,6 +22,19 @@ def make_services(**settings_overrides) -> Services:
     return build_services(settings, today=lambda: TODAY, new_id=lambda: f"plan-{next(counter)}")
 
 
+@pytest.fixture(autouse=True)
+def _no_shipmas_network(monkeypatch):
+    """Every webhook test reaches the Shipmas tracker: never use a real key or the network."""
+    from transfer_pal import shipmas
+
+    def refuse(*_args, **_kwargs):
+        raise AssertionError("test tried a real Shipmas network call")
+
+    monkeypatch.delenv("MS_INGEST_KEY", raising=False)
+    monkeypatch.setattr(shipmas, "_post", refuse)
+    monkeypatch.setattr(shipmas, "_warned", set())
+
+
 @pytest.fixture
 def svc() -> Services:
     return make_services()

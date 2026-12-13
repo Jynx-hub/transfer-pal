@@ -18,6 +18,7 @@ from .models import PlanEvent
 from .plan import LocalPlanPage
 from .planlink import is_token
 from .services import Services, build_services
+from .shipmas import track_shipmas_user
 from .web import SAMPLE_BADGE, SAMPLE_PLAN_ID, build_sample_plan, render_landing, render_not_found
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,9 @@ def create_app(services: Services | None = None) -> FastAPI:
             return {"ok": True, "duplicate": True}
         # Return fast; the bot sends its "Checking..." reply first, then the results.
         background.add_task(svc.bot.handle_inbound, msg.chat_id, msg.sender, msg.text)
+        # Count the texter for Merry Shipmas. Queued after the reply so it can never delay or
+        # break it; a background task (not a thread) so serverless doesn't freeze it mid-POST.
+        background.add_task(track_shipmas_user, msg.sender)
         return {"ok": True}
 
     @app.get(f"/plan/{SAMPLE_PLAN_ID}", response_class=HTMLResponse)
